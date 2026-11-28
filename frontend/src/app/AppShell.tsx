@@ -2,18 +2,8 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { fetchStaff } from '../lib/api'
 import { canOpenMyAgenda } from '@/features/bookings/lib/myAgenda'
-import { canViewOwnCommissions } from '@/features/team/lib/payroll'
-import {
-  activeRole,
-  canViewDeposits,
-  canViewInventory,
-  canViewLoyalty,
-  canViewPackages,
-  canViewReviews,
-  canViewSalonProfile,
-  canViewWaitlist,
-  isManager,
-} from '../lib/permissions'
+import { activeRole } from '../lib/permissions'
+import { panelNavHeadingId, visiblePanelNav } from '../lib/panelNav'
 import type { StaffMember } from '../lib/staff'
 import { purgeOfflineApiCache } from '../lib/pwa'
 import { clearSalonId, clearToken, clearUserId } from '../lib/session'
@@ -25,108 +15,6 @@ import { NotificationsProvider } from './NotificationsContext'
 import { OfflineProvider, offlineQueue } from './OfflineContext'
 import { RealtimeProvider } from './RealtimeContext'
 import { SalonProvider, useSalon } from './SalonContext'
-
-type NavEntry = {
-  to: string
-  label: string
-  end: boolean
-  /** Only owner/admin see it; the page itself also guards the role. */
-  managerOnly?: boolean
-  /** Only whoever attends clients in the active salon sees it (S-F2b-5). */
-  agendaOnly?: boolean
-  /**
-   * Only owner, admin and professional see their own commissions (D7); reception
-   * does not, and the page itself also guards the role.
-   */
-  commissionsOnly?: boolean
-  /**
-   * Inventory (contract F6, D7): owner, admin and reception read the stock; a
-   * professional does not see the entry and gets `ManagerOnlyNotice` on the page.
-   */
-  inventoryOnly?: boolean
-  /**
-   * Waiting list (contract F7, D8): owner, admin and reception read the avisos;
-   * a professional does not see the entry and gets the notice on the page.
-   */
-  waitlistOnly?: boolean
-  /**
-   * Prepaid packages (contract F8, D8/D10): owner, admin and reception read the
-   * catalog; a professional does not see the entry and gets the notice on the page.
-   */
-  packagesOnly?: boolean
-  /**
-   * Loyalty (contract F9, D5-D7): owner, admin and reception use it; a professional
-   * does not see the entry and gets the notice on the page.
-   */
-  loyaltyOnly?: boolean
-  /**
-   * Deposits (contract F11, D3/D10): owner, admin and reception see the entry and the
-   * list; a professional gets the notice on the page.
-   */
-  depositsOnly?: boolean
-  /**
-   * «Mi salón» (contract F16, D7): owner, admin and reception see the entry; a
-   * professional does not and gets the notice on the page.
-   */
-  salonProfileOnly?: boolean
-  /**
-   * Reviews (contract F13, D6/D8): owner, admin and reception read them; a
-   * professional does not see the entry and gets the notice on the page.
-   */
-  reviewsOnly?: boolean
-}
-
-const NAV: readonly NavEntry[] = [
-  { to: '/panel', label: 'Panel', end: true },
-  { to: '/panel/mi-agenda', label: 'Mi agenda', end: false, agendaOnly: true },
-  { to: '/panel/calendario', label: 'Calendario', end: false },
-  { to: '/panel/pos', label: 'Ventas', end: false },
-  { to: '/panel/servicios', label: 'Servicios', end: false },
-  { to: '/panel/inventario', label: 'Inventario', end: false, inventoryOnly: true },
-  // F8: short label on purpose (three columns at 390 px); the page is titled
-  // «Paquetes prepagos».
-  { to: '/panel/paquetes', label: 'Paquetes', end: false, packagesOnly: true },
-  // F9: short label on purpose (three columns at 390 px); the page is titled
-  // «Programa de fidelidad».
-  { to: '/panel/fidelidad', label: 'Fidelidad', end: false, loyaltyOnly: true },
-  // F11: short label on purpose (three columns at 390 px); the page is titled «Señas».
-  { to: '/panel/senas', label: 'Señas', end: false, depositsOnly: true },
-  // The label is short on purpose: five columns at 375 px keep every entry in
-  // two rows (S-F2e-5). The page itself is titled «Equipamiento del salón».
-  { to: '/panel/equipamiento', label: 'Puestos', end: false, managerOnly: true },
-  // F16: «Mi salón» is the profile and gallery of the public page. Owner/admin
-  // edit it and reception reads it; a professional does not see the entry. The
-  // label is short on purpose (three columns at 390 px); the page is titled
-  // «Mi salón».
-  { to: '/panel/mi-salon', label: 'Mi salón', end: false, salonProfileOnly: true },
-  // F13: what clients wrote about the salon. Owner/admin hide and show a review and
-  // write the settings; reception reads the list. A professional does not see it.
-  { to: '/panel/resenas', label: 'Reseñas', end: false, reviewsOnly: true },
-  { to: '/panel/clientes', label: 'Clientes', end: false },
-  { to: '/panel/avisos', label: 'Avisos', end: false },
-  // F7: the notices with personal data are read by owner, admin and reception.
-  // Short label on purpose: the three columns at 390 px keep every entry in two
-  // rows without clipping (S-F2e-5); the page is titled «Lista de espera».
-  { to: '/panel/lista-de-espera', label: 'Espera', end: false, waitlistOnly: true },
-  { to: '/panel/equipo', label: 'Equipo', end: false, managerOnly: true },
-  { to: '/panel/nomina', label: 'Nómina', end: false, managerOnly: true },
-  // F3b: expenses and net profit are money, so only owner/admin see them.
-  { to: '/panel/gastos', label: 'Gastos', end: false, managerOnly: true },
-  { to: '/panel/ganancias', label: 'Ganancias', end: false, managerOnly: true },
-  // F4: the CSV exports include money and personal data, so only owner/admin.
-  { to: '/panel/exportar', label: 'Exportar', end: false, managerOnly: true },
-  // Short label on purpose: the entries keep five columns without overflow at
-  // 375/390 px (S-F2e-5, S-F3.2-5 and S-F3b). The page is titled «Mis comisiones».
-  { to: '/panel/mis-comisiones', label: 'Comisiones', end: false, commissionsOnly: true },
-  { to: '/panel/ajustes', label: 'Ajustes', end: false, managerOnly: true },
-  // F10: the audit log says who did what (names and money actions), so only
-  // owner/admin see it; the page itself also guards the role and the server 403s.
-  // Short label on purpose (three columns at 390 px).
-  { to: '/panel/actividad', label: 'Actividad', end: false, managerOnly: true },
-  // F10: the two-step verification belongs to the person, so EVERY member sees
-  // «Seguridad» whatever the role. Short label on purpose (three columns at 390 px).
-  { to: '/panel/seguridad', label: 'Seguridad', end: false },
-]
 
 function SalonSwitcher() {
   const { salonId, salons, loading, error, updateSalonId, refresh } = useSalon()
@@ -226,41 +114,10 @@ function ShellChrome() {
     userId: user?.id ?? null,
     role,
   })
-  // While `/me` is unknown (loading or failed) the entries stay visible; the page
-  // behind them guards the role and explains a 403 instead of crashing.
-  const showManagerEntries = isManager(role) || role === null
-  const navItems = NAV.filter((item) => {
-    if (item.managerOnly && !showManagerEntries) {
-      return false
-    }
-    if (item.commissionsOnly && role !== null && !canViewOwnCommissions(role)) {
-      return false
-    }
-    // While `/me` is unknown the entry stays visible (role === null) and the page
-    // explains the 403 instead of hiding the section from a real reader.
-    if (item.inventoryOnly && role !== null && !canViewInventory(role)) {
-      return false
-    }
-    if (item.waitlistOnly && role !== null && !canViewWaitlist(role)) {
-      return false
-    }
-    if (item.packagesOnly && role !== null && !canViewPackages(role)) {
-      return false
-    }
-    if (item.loyaltyOnly && role !== null && !canViewLoyalty(role)) {
-      return false
-    }
-    if (item.depositsOnly && role !== null && !canViewDeposits(role)) {
-      return false
-    }
-    if (item.salonProfileOnly && role !== null && !canViewSalonProfile(role)) {
-      return false
-    }
-    if (item.reviewsOnly && role !== null && !canViewReviews(role)) {
-      return false
-    }
-    return !item.agendaOnly || canOpenMine
-  })
+  // S1/S2: the sections and who sees each entry live in `panelNav`, not here. While
+  // `/me` is unknown only the entries every role has are offered: the menu never
+  // proposes a page that would answer 403, and each page keeps its own guard.
+  const navSections = visiblePanelNav({ role, canOpenMyAgenda: canOpenMine })
 
   const handleLogout = () => {
     clearToken()
@@ -303,15 +160,31 @@ function ShellChrome() {
 
         <div className="shell__nav-panel" id="nav-panel">
           <nav className="shell__nav" aria-label="Navegación del panel">
-            <ul>
-              {navItems.map((item) => (
-                <li key={item.to}>
-                  <NavLink to={item.to} end={item.end} onClick={() => setNavOpen(false)}>
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
+            {/* S2: one list per section, in order, each one labelled by the visible
+                heading of its group. A section left empty is not rendered. */}
+            {navSections.map((section) => {
+              const headingId = panelNavHeadingId(section.title)
+              return (
+                <div className="shell__nav-group" key={section.title}>
+                  <h2 className="shell__nav-heading" id={headingId}>
+                    {section.title}
+                  </h2>
+                  <ul aria-labelledby={headingId}>
+                    {section.entries.map((item) => (
+                      <li key={item.to}>
+                        <NavLink
+                          to={item.to}
+                          end={item.to === '/panel'}
+                          onClick={() => setNavOpen(false)}
+                        >
+                          {item.label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            })}
           </nav>
 
           <div className="shell__sidebar-foot">

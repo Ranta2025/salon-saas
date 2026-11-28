@@ -238,3 +238,47 @@ export function canViewReviews(role: Role | null | undefined): boolean {
 export function canManageReviews(role: Role | null | undefined): boolean {
   return isManager(role)
 }
+
+/**
+ * POS and sales (S1, S3): `kernel.PuedeVender` — owner, admin and reception sell.
+ * A professional gets 403 from every sale route, so `/panel/pos` shows
+ * `ManagerOnlyNotice` and sends no request.
+ */
+export function canSell(role: Role | null | undefined): boolean {
+  return isManager(role) || role === 'reception'
+}
+
+/**
+ * Reading the money of the salon (`kernel.PuedeVerPlata`): sales, cash closes and
+ * the revenue of the panel. The same rule as selling.
+ */
+export function canViewSales(role: Role | null | undefined): boolean {
+  return canSell(role)
+}
+
+/**
+ * The dashboard of `/panel` (`pos.Dashboard` → `PuedeVerPlata`): owner, admin and
+ * reception. A professional has no dashboard and `panelHomePath` sends them to
+ * their own agenda.
+ */
+export function canViewDashboard(role: Role | null | undefined): boolean {
+  return canViewSales(role)
+}
+
+/**
+ * Writing the catalog of services (`staffing.ServiceService.Create/Update` →
+ * `CanManage`): owner and admin. Reception and a professional read the list, and
+ * the page hides every write control instead of offering a button that 403s.
+ */
+export function canManageServices(role: Role | null | undefined): boolean {
+  return isManager(role)
+}
+
+/**
+ * Covering an absence and reassigning its turns (`schedules.CoverageService` →
+ * `CanManage`): owner and admin. Everyone else would get 403, so the calendar does
+ * not even ask for the absences of the day.
+ */
+export function canManageAbsences(role: Role | null | undefined): boolean {
+  return isManager(role)
+}

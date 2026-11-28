@@ -71,6 +71,29 @@
   gap: 0.35rem;
 }
 
+/* S2: the menu is grouped in sections; each one keeps its visible heading and its
+   own list, so the sidebar is read in blocks instead of a wall of links. */
+.shell__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.shell__nav-group {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.shell__nav-heading {
+  margin: 0;
+  padding: 0 0.35rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--champagne);
+}
+
 .shell__nav a {
   display: block;
   padding: 0.5rem 0.35rem;
@@ -358,6 +381,10 @@
   .shell__nav ul {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.2rem;
+  }
+
+  .shell__nav-heading {
+    padding: 0 0.75rem;
   }
 
   .shell__nav a {
@@ -2244,15 +2271,22 @@
     max-height: none;
     overflow: visible;
     overscroll-behavior: contain;
+    /* Con los grupos cada encabezado cuesta una fila: el panel es el que hace
+       scroll, para que «Cerrar sesión» siga siendo alcanzable. */
+    gap: var(--space-2);
   }
 
-  /* Every entry keeps its whole label: five columns on phones so the tenth
-     entry («Puestos», the equipment page of F2e) still fits in two rows at 375
-     and 390 px, no scrolling. */
+  /* Every entry keeps its whole label: three columns on phones (each section has
+     its own list) leave room for the longest ones («Calendario», «Comisiones»)
+     without clipping at 375 and 390 px. */
   .shell__nav ul {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.2rem;
+    padding: 0;
+  }
+
+  .shell__nav-heading {
     padding: 0;
   }
 

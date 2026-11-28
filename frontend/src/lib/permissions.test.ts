@@ -6,11 +6,16 @@ import {
   canCreateClient,
   canEditDepositPolicy,
   canEditSettings,
+  canManageAbsences,
   canManageBooking,
   canManageMembers,
   canManageReviews,
+  canManageServices,
+  canSell,
+  canViewDashboard,
   canViewDeposits,
   canViewReviews,
+  canViewSales,
   isManager,
   panelHomePath,
   roleLabel,
@@ -127,4 +132,46 @@ test('hiding a review and the review settings belong to owner and admin only', (
   assert.equal(canManageReviews('reception'), false)
   assert.equal(canManageReviews('professional'), false)
   assert.equal(canManageReviews(null), false)
+})
+
+// ---------- S1/S3: POS, sales, dashboard, services and absences ----------
+
+test('the POS is sold by owner, admin and reception; a professional never (PuedeVender)', () => {
+  assert.equal(canSell('owner'), true)
+  assert.equal(canSell('admin'), true)
+  assert.equal(canSell('reception'), true)
+  assert.equal(canSell('professional'), false)
+  assert.equal(canSell(null), false)
+})
+
+test('the money of the salon is read by owner, admin and reception (PuedeVerPlata)', () => {
+  assert.equal(canViewSales('owner'), true)
+  assert.equal(canViewSales('admin'), true)
+  assert.equal(canViewSales('reception'), true)
+  assert.equal(canViewSales('professional'), false)
+  assert.equal(canViewSales(null), false)
+})
+
+test('the panel of /panel follows the same money rule as the sales', () => {
+  assert.equal(canViewDashboard('owner'), true)
+  assert.equal(canViewDashboard('admin'), true)
+  assert.equal(canViewDashboard('reception'), true)
+  assert.equal(canViewDashboard('professional'), false)
+  assert.equal(canViewDashboard(null), false)
+})
+
+test('the catalog of services is written by owner and admin only (CanManage)', () => {
+  assert.equal(canManageServices('owner'), true)
+  assert.equal(canManageServices('admin'), true)
+  assert.equal(canManageServices('reception'), false)
+  assert.equal(canManageServices('professional'), false)
+  assert.equal(canManageServices(null), false)
+})
+
+test('covering an absence is administration work (CoverageService: CanManage)', () => {
+  assert.equal(canManageAbsences('owner'), true)
+  assert.equal(canManageAbsences('admin'), true)
+  assert.equal(canManageAbsences('reception'), false)
+  assert.equal(canManageAbsences('professional'), false)
+  assert.equal(canManageAbsences(null), false)
 })

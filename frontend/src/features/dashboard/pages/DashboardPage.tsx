@@ -4,16 +4,28 @@ import { describeApiError, fetchDashboard, fetchStaff, type ApiErrorNotice } fro
 import { formatOccupancy, type DashboardMetrics } from '@/lib/metrics'
 import { canOpenMyAgenda } from '@/features/bookings/lib/myAgenda'
 import { formatCents } from '@/lib/money'
-import { activeRole } from '@/lib/permissions'
+import { activeRole, canViewDashboard } from '@/lib/permissions'
 import type { StaffMember } from '@/lib/staff'
 import { useRealtime } from '@/app/RealtimeContext'
 import { useSalon } from '@/app/SalonContext'
 import { ErrorNotice, LoadingState, SalonRequired } from '@/app/components/Feedback'
 import { KPICard } from '@/app/components/KPICard'
+import { ManagerOnlyNotice } from '@/app/components/ManagerOnlyNotice'
 import { PageHeader } from '@/app/components/PageHeader'
 
 export function DashboardPage() {
-  const { salonId, salons, user } = useSalon()
+  const {
+    salonId,
+    salons,
+    user,
+    loading: meLoading,
+    refresh: refreshMe,
+  } = useSalon()
+  // S3: the revenue of the salon is `PuedeVerPlata` (owner, admin and reception).
+  // A professional never reaches this page (`panelHomePath` sends them to their
+  // agenda), and while the role is unknown the page does not ask for a 403.
+  const role = activeRole(salons, salonId)
+  const allowed = canViewDashboard(role)
   const { subscribe } = useRealtime()
   const [data, setData] = useState<DashboardMetrics | null>(null)
   const [loading, setLoading] = useState(false)
@@ -61,7 +73,7 @@ export function DashboardPage() {
   }, [subscribe, reload])
 
   useEffect(() => {
-    if (!salonId) {
+    if (!salonId || !allowed) {
       return
     }
     let active = true
@@ -87,7 +99,7 @@ export function DashboardPage() {
     return () => {
       active = false
     }
-  }, [salonId, reloadKey])
+  }, [salonId, reloadKey, allowed])
 
   if (!salonId) {
     return (
@@ -104,8 +116,22 @@ export function DashboardPage() {
     staff,
     staffLoaded,
     userId: user?.id ?? null,
-    role: activeRole(salons, salonId),
+    role,
   })
+
+  if (!allowed) {
+    return (
+      <>
+        <PageHeader eyebrow="Panel" title="Resumen del día" />
+        <ManagerOnlyNotice
+          role={role}
+          what="los indicadores ni las ventas del salón"
+          loading={meLoading}
+          onRetry={refreshMe}
+        />
+      </>
+    )
+  }
 
   return (
     <>

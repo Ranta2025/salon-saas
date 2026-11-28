@@ -280,12 +280,19 @@ export function ClientDetailPage() {
           <span className="panel-card__meta">JPG, PNG o WebP · máx. 8 MB</span>
         </div>
 
-        <PhotoUploader onUpload={handleUpload} disabled={!loaded} />
+        {/* S3: uploading and deleting a photo goes through `puedeGestionarClientes`
+            on the server. A professional reads the gallery of the file but never
+            sees a control that would answer 403. */}
+        {canEdit ? <PhotoUploader onUpload={handleUpload} disabled={!loaded} /> : null}
 
         {loaded && photos.length === 0 ? (
           <div className="empty-state">
             <h2>Sin fotos todavía</h2>
-            <p>Subí una foto de referencia para que el equipo vea el resultado esperado.</p>
+            <p>
+              {canEdit
+                ? 'Subí una foto de referencia para que el equipo vea el resultado esperado.'
+                : 'La ficha todavía no tiene fotos de referencia.'}
+            </p>
           </div>
         ) : null}
 
@@ -328,7 +335,7 @@ export function ClientDetailPage() {
                           Cancelar
                         </button>
                       </div>
-                    ) : (
+                    ) : canEdit ? (
                       <div className="photo-card__actions">
                         <button
                           type="button"
@@ -339,7 +346,7 @@ export function ClientDetailPage() {
                           Eliminar
                         </button>
                       </div>
-                    )}
+                    ) : null}
                   </figure>
                 </li>
               )

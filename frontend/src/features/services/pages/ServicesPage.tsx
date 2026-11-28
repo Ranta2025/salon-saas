@@ -23,6 +23,7 @@ import {
   professionalsCountLabel,
 } from '@/lib/tradeServices'
 import { formatCents, formatMinutes } from '@/lib/money'
+import { activeRole, canManageMembers, canManageServices } from '@/lib/permissions'
 import type { Service, ServiceInput, ServiceUpdateInput } from '@/types'
 import { useSalon } from '@/app/SalonContext'
 import { ErrorNotice, LoadingState, SalonRequired } from '@/app/components/Feedback'
@@ -32,7 +33,16 @@ import { ServiceForm } from '../components/ServiceForm'
 type FormMode = { kind: 'closed' } | { kind: 'create' } | { kind: 'edit'; service: Service }
 
 export function ServicesPage() {
-  const { salonId } = useSalon()
+  const { salonId, salons } = useSalon()
+  // S3: reading the catalog is for every member (`ServiceService.List`), writing it
+  // is `CanManage`. Reception and a professional get a read-only list without a
+  // single control that would answer 403.
+  const role = activeRole(salons, salonId)
+  const canManage = canManageServices(role)
+  // The professionals of each service come from GET /members, which only owner and
+  // admin may read: without permission the request is not sent and no count is
+  // claimed (an empty list would be a lie about the salon).
+  const canSeeMembers = canManageMembers(role)
   const [services, setServices] = useState<Service[]>([])
   const [includeInactive, setIncludeInactive] = useState(true)
   const [loading, setLoading] = useState(false)
@@ -81,7 +91,8 @@ export function ServicesPage() {
   // only owner/admin can read. Without it no count is claimed at all: an empty
   // list would be a lie about the salon.
   useEffect(() => {
-    if (!salonId) {
+    if (!salonId || !canSeeMembers) {
+      setMembers(null)
       return
     }
     let active = true
@@ -99,7 +110,7 @@ export function ServicesPage() {
     return () => {
       active = false
     }
-  }, [salonId, reloadKey])
+  }, [salonId, canSeeMembers, reloadKey])
 
   useEffect(() => {
     if (!salonId) {
@@ -161,15 +172,26 @@ export function ServicesPage() {
         title="Servicios y precios"
         description="Precios finales en dólares estadounidenses, con duración y comisión de cada servicio."
         actions={
-          <button
-            type="button"
-            className="btn btn--wine btn--sm"
-            onClick={() => setMode({ kind: 'create' })}
-          >
-            Nuevo servicio
-          </button>
+          canManage ? (
+            <button
+              type="button"
+              className="btn btn--wine btn--sm"
+              onClick={() => setMode({ kind: 'create' })}
+            >
+              Nuevo servicio
+            </button>
+          ) : null
         }
       />
+
+      {/* S3: reception and a professional read the catalog; the writes (create,
+          edit, activate) are owner and admin, so no control is offered here. */}
+      {!canManage ? (
+        <p className="notice notice--info" role="status">
+          Podés consultar el catálogo y los precios. Crear, editar o activar un servicio es de la
+          administración.
+        </p>
+      ) : null}
 
       {notice ? (
         <p className="notice notice--success" role="status">
@@ -218,7 +240,9 @@ export function ServicesPage() {
           </div>
           {services.length === 0 ? (
             <p className="muted">
-              El salón todavía no tiene servicios. Crea el primero con “Nuevo servicio”.
+              {canManage
+                ? 'El salón todavía no tiene servicios. Crea el primero con “Nuevo servicio”.'
+                : 'El salón todavía no tiene servicios cargados.'}
             </p>
           ) : (
             <div className="table-wrap">
@@ -236,9 +260,11 @@ export function ServicesPage() {
                     <th scope="col">Estado</th>
                     {members !== null ? <th scope="col">Profesionales</th> : null}
                     {equipment !== null ? <th scope="col">Equipo</th> : null}
-                    <th scope="col">
-                      <span className="visually-hidden">Acciones</span>
-                    </th>
+                    {canManage ? (
+                      <th scope="col">
+                        <span className="visually-hidden">Acciones</span>
+                      </th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -312,15 +338,17 @@ export function ServicesPage() {
                           </span>
                         </td>
                       ) : null}
-                      <td className="table__actions" data-label="Acciones">
-                        <button
-                          type="button"
-                          className="btn btn--quiet btn--sm"
-                          onClick={() => setMode({ kind: 'edit', service })}
-                        >
-                          Editar
-                        </button>
-                      </td>
+                      {canManage ? (
+                        <td className="table__actions" data-label="Acciones">
+                          <button
+                            type="button"
+                            className="btn btn--quiet btn--sm"
+                            onClick={() => setMode({ kind: 'edit', service })}
+                          >
+                            Editar
+                          </button>
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>

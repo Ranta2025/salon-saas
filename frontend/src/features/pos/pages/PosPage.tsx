@@ -33,7 +33,9 @@ import {
 import { useSalon } from '@/app/SalonContext'
 import { useOffline } from '@/app/OfflineContext'
 import { ErrorNotice, LoadingState, SalonRequired } from '@/app/components/Feedback'
+import { ManagerOnlyNotice } from '@/app/components/ManagerOnlyNotice'
 import { PageHeader } from '@/app/components/PageHeader'
+import { activeRole, canSell } from '@/lib/permissions'
 import { POSPanel } from '../components/POSPanel'
 
 function pendingSalePayload(operation: QueuedOperation): SaleInput {
@@ -68,8 +70,19 @@ function pendingSaleHasProducts(operation: QueuedOperation): boolean {
 }
 
 export function PosPage() {
-  const { salonId } = useSalon()
+  const {
+    salonId,
+    salons,
+    loading: meLoading,
+    refresh: refreshMe,
+  } = useSalon()
   const { online, pending, dropped, enqueueSale, syncedTotal } = useOffline()
+  // S3: the POS is sold by owner, admin and reception (`kernel.PuedeVender`). A
+  // professional gets 403 from every sale route, so the page explains the role and
+  // sends no request at all. While `/me` loads the role is unknown, not forbidden:
+  // the page shows the loading state instead of flashing the notice.
+  const role = activeRole(salons, salonId)
+  const allowed = canSell(role)
   const [services, setServices] = useState<Service[]>([])
   const [sales, setSales] = useState<Sale[]>([])
   const [staff, setStaff] = useState<StaffMember[]>([])
@@ -94,7 +107,7 @@ export function PosPage() {
   const reload = useCallback(() => setReloadKey((key) => key + 1), [])
 
   useEffect(() => {
-    if (!salonId) {
+    if (!salonId || !allowed) {
       return
     }
     let active = true
@@ -182,7 +195,7 @@ export function PosPage() {
     return () => {
       active = false
     }
-  }, [salonId, reloadKey, online])
+  }, [salonId, reloadKey, online, allowed])
 
   // A queued sale reached the server: refresh the confirmed list.
   useEffect(() => {
@@ -223,6 +236,22 @@ export function PosPage() {
       <>
         <PageHeader eyebrow="Punto de venta" title="Cobrar servicios" />
         <SalonRequired />
+      </>
+    )
+  }
+
+  // S3: a professional never renders the POS nor triggers its requests. The notice
+  // waits for `/me` (loading) so an unknown role is not presented as forbidden.
+  if (!allowed) {
+    return (
+      <>
+        <PageHeader eyebrow="Punto de venta" title="Cobrar servicios" />
+        <ManagerOnlyNotice
+          role={role}
+          what="el punto de venta ni las ventas del salón"
+          loading={meLoading}
+          onRetry={refreshMe}
+        />
       </>
     )
   }

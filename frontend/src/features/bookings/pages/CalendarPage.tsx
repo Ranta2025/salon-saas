@@ -8,7 +8,7 @@ import {
   visibleCalendarBookings,
   type CalendarView,
 } from '../lib/myAgenda'
-import { activeRole, canManageBooking } from '@/lib/permissions'
+import { activeRole, canManageAbsences, canManageBooking } from '@/lib/permissions'
 import { timeZoneLabel } from '../lib/publicBooking'
 import { fetchSettings } from '@/features/settings/lib/settings'
 import { fetchTimeOff, timeOffBands, type TimeOff } from '../lib/timeOff'
@@ -34,6 +34,11 @@ import { Timeline } from '../components/Timeline'
 
 export function CalendarPage() {
   const { salonId, salons, user } = useSalon()
+  // S3: covering an absence is administration work (`CoverageService` → CanManage).
+  // Asked before the effects so the calendar never sends a request that only
+  // answers 403.
+  const role = activeRole(salons, salonId)
+  const canCoverAbsences = canManageAbsences(role)
   const { subscribe } = useRealtime()
   const { online } = useOffline()
   const [searchParams] = useSearchParams()
@@ -189,20 +194,25 @@ export function CalendarPage() {
         }
       })
     // Same for the affected turns of F2d3: without them the panel offers no
-    // reassignment and keeps its other actions (a 403 for reception is silent).
-    fetchCoverAbsences(salonId, dayFrom, dayTo, controller.signal)
-      .then((list) => {
-        if (!controller.signal.aborted) {
-          setCoverAbsences(list)
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setCoverAbsences([])
-        }
-      })
+    // reassignment and keeps its other actions. Only owner/admin may read them
+    // (S3), so nobody else sends the request at all.
+    if (canCoverAbsences) {
+      fetchCoverAbsences(salonId, dayFrom, dayTo, controller.signal)
+        .then((list) => {
+          if (!controller.signal.aborted) {
+            setCoverAbsences(list)
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setCoverAbsences([])
+          }
+        })
+    } else {
+      setCoverAbsences([])
+    }
     return () => controller.abort()
-  }, [salonId, dateValue, dayFrom, dayTo, reloadKey])
+  }, [salonId, dateValue, dayFrom, dayTo, reloadKey, canCoverAbsences])
 
   // A salon switch recalculates bookability, so the view starts over there.
   useEffect(() => {
@@ -213,7 +223,6 @@ export function CalendarPage() {
   const isToday = dateValue === toDateInputValue(new Date(), timeZone)
   // While another day loads, do not show the appointments of the previous one.
   const agendaReady = loadedDay === dateValue
-  const role = activeRole(salons, salonId)
   const bookable = canOpenMyAgenda({
     staff,
     staffLoaded,
