@@ -772,11 +772,16 @@ func TestCoverage_reassign_tracks_who_covered(t *testing.T) {
 func TestBooking_patch_leaves_covered_from(t *testing.T) {
 	bookings := &testutil.FakeBookings{}
 	mems := &testutil.FakeMemberships{}
-	svc := bkg.BookingService{Bookings: bookings, Memberships: mems}
+	// El servicio valida "no agendar en el pasado" contra su reloj: si usa el
+	// real, el turno del fixture (coverNow + 48h) ya nació vencido.
+	svc := bkg.BookingService{Bookings: bookings, Memberships: mems, Now: func() time.Time { return coverNow(t) }}
 	rec := testutil.Recepcionista(mems)
 	testutil.Miembro(mems, "prof1", "s1", domain.RoleProfessional)
 
-	start := time.Now().UTC().Add(48 * time.Hour).Truncate(time.Minute)
+	// El turno se arma contra el MISMO reloj que valida el servicio: con
+	// time.Now() acá y coverNow() allá, el fixture dependía otra vez del
+	// calendario real y el test pasaba por casualidad.
+	start := coverNow(t).Add(48 * time.Hour).Truncate(time.Minute)
 	b, err := domain.NewBookingAt("s1", "prof1", "Lía", "555", start, start.Add(45*time.Minute), coverNow(t))
 	if err != nil {
 		t.Fatalf("turno: %v", err)

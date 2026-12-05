@@ -49,7 +49,7 @@ a `/migrations`.
    | Variable | Valor |
    |---|---|
    | `DATABASE_URL` | el de Neon, con `sslmode=require` |
-   | `CORS_ORIGINS` | la URL de Pages, sin barra final (`https://salon-saas.pages.dev`) |
+   | `CORS_ORIGINS` | la URL de Pages, sin barra final. **Ojo: el proyecto no queda en `https://<nombre>.pages.dev`** — Pages le agrega un sufijo propio (`https://salon-saas-5p9.pages.dev`). Copiala del output de `wrangler pages project create`, no la deduzcas del nombre. |
    | `APP_URL` | la misma URL de Pages (base de los enlaces de un solo uso) |
    | `TRUSTED_PROXIES` | los rangos de Render, para que el rate limit no vea la IP del proxy como cliente |
 
@@ -130,7 +130,7 @@ wrangler pages deploy dist --project-name salon-saas --branch main
    | Variable | Valor |
    |---|---|
    | `VITE_API_URL` | la URL del servicio de Render, **sin barra final** |
-   | `VITE_SALON_SLUG` | el slug del salón que sembraste (`demo`) |
+   | `VITE_SALON_SLUG` | el slug del salón que sembraste (`aurelia`) |
 
    `VITE_API_PROXY_TARGET` es **solo para desarrollo local** (`vite dev`): no la
    cargues en producción.
