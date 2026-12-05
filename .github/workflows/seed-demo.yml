@@ -1,0 +1,51 @@
+name: Seed demo
+
+# Siembra los datos de DEMO contra un despliegue real.
+#
+# Existe porque el seed necesita las dos puntas a la vez: escribe por HTTP
+# contra la API y abre una conexión directa a Postgres para el seguro
+# anti-producción. Desde redes donde la salida al puerto 5432 está cortada
+# (Cuba, por ejemplo) eso no se puede correr local: el runner de GitHub sí llega.
+#
+# Uso:
+#   gh workflow run seed-demo.yml --ref <rama> -f api_url=https://<api>.onrender.com
+#
+# Requiere el secret DEMO_DATABASE_URL con la connection string de la base.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: Base de la API desplegada, sin barra final
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    name: Sembrar la demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Sembrar
+        env:
+          # El seed escribe por HTTP contra la API desplegada...
+          SEED_API_URL: ${{ inputs.api_url }}
+          # ...y abre la base solo para el seguro que impide escribir fuera de
+          # la demo. Con SEED_FORCE se permite una base que no es local.
+          DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+          SEED_DEMO: "true"
+          SEED_FORCE: "true"
+        run: go run ./cmd/seed
