@@ -28,7 +28,10 @@ primero o apuntá el servicio a la rama que quieras publicar.
 
 ## Paso 1 — Neon (la base)
 
-1. Crear proyecto en Neon, versión **PostgreSQL 16**.
+1. Crear proyecto en Neon. **Neon ya no ofrece 16 por defecto**: crea en
+   PostgreSQL 18. Las migraciones del proyecto corren sin cambios, pero si
+   necesitás paridad exacta con el compose local (16), elegí la versión al
+   crear el proyecto.
 2. Copiar el connection string. **Tiene que llevar `sslmode=require`**: Neon
    rechaza conexiones sin TLS y `sslmode=disable` (el default del compose local)
    no conecta. Es el error número uno de este paso.
@@ -55,23 +58,54 @@ a `/migrations`.
 
 ## Paso 3 — Datos de demo
 
-Sin datos la app arranca vacía y no hay nada que mostrar. El repo trae dos
-herramientas: `scripts/seed-demo.sh` (wrapper) y el binario `/seed` dentro de la
-imagen.
+**No se puede sembrar desde Cuba.** El ISP corta la salida al puerto **5432**
+con `connection reset by peer` en el handshake TLS, y no es por la región: pasa
+igual contra `aws-us-east-1` y contra `aws-eu-central-1`. Verificado con un
+cliente `pgx` real, por IPv4 y por IPv6.
+
+La API sí llega a Neon (corre dentro de AWS), así que el seed tiene que correr
+del lado de Render. En el plan free no hay `render jobs create` (responde
+`new paid services not allowed`) y el runtime Docker no admite `--start-command`.
+El hook que sí funciona es el **pre-deploy**:
 
 ```bash
-export DATABASE_URL="postgres://...@...neon.tech/neondb?sslmode=require"
-./scripts/seed-demo.sh
+render services update <SERVICE_ID> --pre-deploy-command "SEED_FORCE=1 /seed" --confirm
+render deploys create <SERVICE_ID> --confirm
 ```
 
-Corrélo **una vez** y desde tu máquina, no desde Render: el filesystem de Render
-free es efímero y el seed es una herramienta de desarrollo.
+`SEED_FORCE=1` es obligatorio: sin él el seed se niega a escribir en una base
+que no es local. El seed es **idempotente** (consulta `salons` por slug antes de
+escribir), así que dejarlo en el pre-deploy no duplica datos en cada deploy;
+solo agrega unos segundos de arranque.
+
+Entrada al panel: `dueno@salon.local` / `SalonDemo2026!`. Slug público: `aurelia`.
 
 ## Paso 4 — Cloudflare Pages (la SPA)
 
-1. Pages → Connect to Git → el mismo repo.
-2. Root directory: `frontend`.
-3. Build command: `npm ci && npm run build`. Output: `dist`.
+El CLI nuevo de `wrangler` intenta delegar el proyecto a Cloudflare Workers y
+**falla con Vite < 6.0.0** (`The version of Vite used in the project ("5.4.21")
+cannot be automatically configured`). El proyecto usa Vite 5.4.21. La salida es
+crear el proyecto una sola vez con `--force`, que lo deja en Cloudflare Pages
+clásico:
+
+```bash
+wrangler pages project create salon-saas --production-branch main --force
+```
+
+Después de eso **no se vuelve a pasar `--force`**: el proyecto ya existe y los
+comandos siguientes van directo a Pages.
+
+Para publicar en producción hay que decirle la rama; si no, wrangler usa la rama
+de git actual y crea un **preview** con URL propia (el sitio de producción queda
+sin actualizar):
+
+```bash
+VITE_API_URL=https://<api>.onrender.com VITE_SALON_SLUG=aurelia npm run build
+wrangler pages deploy dist --project-name salon-saas --branch main
+```
+
+1. Root directory: `frontend`.
+2. Build command: `npm ci && npm run build`. Output: `dist`.
 4. Variables de entorno del proyecto (las hornea Vite, no son secretas):
 
    | Variable | Valor |
