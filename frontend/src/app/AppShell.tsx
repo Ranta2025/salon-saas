@@ -351,7 +351,12 @@ function ShellChrome() {
         <div className="shell__nav-panel" id="nav-panel">
           <nav className="shell__nav" aria-label="Navegación del panel">
             {NAV_GROUPS.map((group) => {
-              const items = navItems.filter((item) => group.paths.includes(item.to))
+              // El orden lo manda `group.paths`, no el de NAV: si no, dentro de
+              // una sección las entradas salen en el orden histórico de la lista
+              // plana (por ejemplo «Reseñas» antes que «Clientes»).
+              const items = group.paths
+                .map((path) => navItems.find((item) => item.to === path))
+                .filter((item): item is NavEntry => Boolean(item))
               if (items.length === 0) {
                 return null
               }

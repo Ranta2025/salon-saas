@@ -14,6 +14,8 @@ puertos/adaptadores) y no un CRUD de juguete.
 | **Panel** | <https://salon-saas-5p9.pages.dev/panel> — `dueno@salon.local` / `SalonDemo2026!` |
 | **API** | <https://salon-saas-api-fawf.onrender.com> (`/health`) |
 
+![Recorrido: landing pública, panel del salón y navegación por secciones](docs/assets/demo.gif)
+
 La demo viene con datos cargados: salón, servicios, equipo, horarios, clientas,
 productos, paquetes y turnos. Podés reservar desde la landing pública y ver el
 turno aparecer en la agenda del panel.
