@@ -128,6 +128,53 @@ const NAV: readonly NavEntry[] = [
   { to: '/panel/seguridad', label: 'Seguridad', end: false },
 ]
 
+// Agrupación de la navegación. Con 24 entradas en una sola lista plana el panel
+// lateral se lee como una pared: todo junto, sin jerarquía, y el destino que
+// buscás no aparece. Las secciones son las que usa el salón en el día a día.
+// Los `to` de acá son la única fuente de orden: un ítem que no esté en ninguna
+// sección no se dibuja, así que al agregar una entrada hay que sumarla acá.
+const NAV_GROUPS: readonly { id: string; label: string; paths: readonly string[] }[] = [
+  {
+    id: 'operacion',
+    label: 'Operación',
+    paths: ['/panel', '/panel/calendario', '/panel/mi-agenda', '/panel/lista-de-espera', '/panel/avisos'],
+  },
+  {
+    id: 'ventas',
+    label: 'Ventas',
+    paths: ['/panel/pos', '/panel/paquetes', '/panel/senas', '/panel/fidelidad'],
+  },
+  {
+    id: 'catalogo',
+    label: 'Catálogo',
+    paths: ['/panel/servicios', '/panel/inventario', '/panel/equipamiento'],
+  },
+  {
+    id: 'clientes',
+    label: 'Clientes',
+    paths: ['/panel/clientes', '/panel/resenas'],
+  },
+  {
+    id: 'administracion',
+    label: 'Administración',
+    paths: [
+      '/panel/mi-salon',
+      '/panel/equipo',
+      '/panel/nomina',
+      '/panel/gastos',
+      '/panel/ganancias',
+      '/panel/exportar',
+      '/panel/actividad',
+      '/panel/ajustes',
+    ],
+  },
+  {
+    id: 'cuenta',
+    label: 'Mi cuenta',
+    paths: ['/panel/mis-comisiones', '/panel/seguridad'],
+  },
+]
+
 function SalonSwitcher() {
   const { salonId, salons, loading, error, updateSalonId, refresh } = useSalon()
 
@@ -303,15 +350,29 @@ function ShellChrome() {
 
         <div className="shell__nav-panel" id="nav-panel">
           <nav className="shell__nav" aria-label="Navegación del panel">
-            <ul>
-              {navItems.map((item) => (
-                <li key={item.to}>
-                  <NavLink to={item.to} end={item.end} onClick={() => setNavOpen(false)}>
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
+            {NAV_GROUPS.map((group) => {
+              const items = navItems.filter((item) => group.paths.includes(item.to))
+              if (items.length === 0) {
+                return null
+              }
+              const headingId = `nav-${group.id}`
+              return (
+                <div className="shell__nav-group" key={group.id}>
+                  <p className="shell__nav-label" id={headingId}>
+                    {group.label}
+                  </p>
+                  <ul aria-labelledby={headingId}>
+                    {items.map((item) => (
+                      <li key={item.to}>
+                        <NavLink to={item.to} end={item.end} onClick={() => setNavOpen(false)}>
+                          {item.label}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            })}
           </nav>
 
           <div className="shell__sidebar-foot">
