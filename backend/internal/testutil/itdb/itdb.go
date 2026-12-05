@@ -37,11 +37,26 @@ const migrationLockKey = 4001342
 
 // LockMigrations toma el advisory lock de las migraciones y devuelve cómo
 // soltarlo. Lo usan los paquetes IT que migran con su propio runner (pgstore).
+//
+// La conexión se RESERVA (pool.Acquire) y no se devuelve hasta soltar el lock.
+// Un advisory lock de Postgres es de SESIÓN: tomarlo con pool.Exec lo deja
+// colgado de una conexión que vuelve al pool y que otro goroutine puede
+// reutilizar, así que el lock no serializa nada. Sin la reserva, dos paquetes
+// que migran en paralelo se matan con "deadlock detected" en 012_indexes.sql,
+// que es justo el rojo intermitente que arrastraba main.
 func LockMigrations(ctx context.Context, pool *pgxpool.Pool) (func(), error) {
-	if _, err := pool.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockKey); err != nil {
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
 		return nil, err
 	}
-	return func() { _, _ = pool.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", migrationLockKey) }, nil
+	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockKey); err != nil {
+		conn.Release()
+		return nil, err
+	}
+	return func() {
+		_, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", migrationLockKey)
+		conn.Release()
+	}, nil
 }
 
 // Pool abre el pool de la base de integración. Sin SALON_IT saltea el test.
