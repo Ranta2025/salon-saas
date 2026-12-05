@@ -71,7 +71,7 @@ func TestMembership_SetTrade(t *testing.T) {
 // S-F2c-2: el turno puede llevar el servicio reservado. Es opcional: la reserva
 // de staff (calendario) no exige servicio y sigue funcionando como hoy.
 func TestBooking_ServiceID_opcional(t *testing.T) {
-	day := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	day := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 7).Add(10 * time.Hour)
 	b, err := NewBooking("s1", "prof1", "Lía", "555", day, day.Add(time.Hour))
 	if err != nil {
 		t.Fatalf("reserva: %v", err)

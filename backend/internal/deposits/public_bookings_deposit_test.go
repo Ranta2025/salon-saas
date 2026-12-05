@@ -268,6 +268,9 @@ func TestBookWithDeposit_reintentoSanaUnaReservaSinSena(t *testing.T) {
 	creator.fail = errors.New("banco caído")
 	env, mailer := depPublicEnv(t, creator)
 	env.Book.Bookings = &failingUpdateBookings{FakeBookings: env.Bookings}
+	// El depósito se calcula con depClock (abril de 2026); el turno tiene que
+	// crearse con ese mismo reloj o la seña nace vencida y el reintento no cobra.
+	env.Book.Now = func() time.Time { return depClock }
 
 	if _, _, err := env.Book.BookWithDeposit("navajas-oro", depInput(env, "op-sana")); err == nil {
 		t.Fatal("el primer intento debía fallar por el cargo")

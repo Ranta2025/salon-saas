@@ -18,7 +18,7 @@ func TestStaffBooking_noSeRestringePorHorarioSemanal(t *testing.T) {
 	mems := &testutil.FakeMemberships{}
 	actor := testutil.Recepcionista(mems)
 	_ = mems.Save(domain.Membership{UserID: "prof1", SalonID: "s1", Role: domain.RoleProfessional, Attends: true})
-	svc := bkg.BookingService{Bookings: bookings, Memberships: mems}
+	svc := bkg.BookingService{Now: fixedNow, Bookings: bookings, Memberships: mems}
 
 	start := time.Date(2026, 12, 5, 21, 0, 0, 0, time.UTC)
 	end := start.Add(45 * time.Minute)

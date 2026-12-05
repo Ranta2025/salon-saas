@@ -53,7 +53,7 @@ func TestAvailability_slots(t *testing.T) {
 	}
 
 	// Una reserva de 09:30-10:15 local saca los huecos que se pisan.
-	b, _ := domain.NewBooking("s1", "prof1", "Lía", "", time.Date(2026, 12, 1, 15, 30, 0, 0, time.UTC), time.Date(2026, 12, 1, 16, 15, 0, 0, time.UTC))
+	b, _ := mkBooking("s1", "prof1", "Lía", "", time.Date(2026, 12, 1, 15, 30, 0, 0, time.UTC), time.Date(2026, 12, 1, 16, 15, 0, 0, time.UTC))
 	_ = env.Bookings.Save(b)
 	day, err = env.Avail.Day("navajas-oro", "2026-12-01", env.Corte.ID, "prof1")
 	if err != nil {

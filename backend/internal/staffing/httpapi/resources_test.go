@@ -362,7 +362,9 @@ func TestHTTP_booking_resource_unit_json(t *testing.T) {
 // seedBookingWithUnit deja en el fake un turno reservado que ocupa esa unidad.
 func seedBookingWithUnit(env *httpkit.Env, salonID, unitID string) {
 	start := time.Date(2026, 12, 2, 14, 0, 0, 0, time.UTC)
-	b, err := domain.NewBooking(salonID, "prof-unit", "Clienta", "", start, start.Add(time.Hour))
+	// El reloj se fija antes del turno: con el real, este fixture queda en el
+	// pasado, NewBooking lo rechaza y el test pasaba a probar la nada.
+	b, err := domain.NewBookingAt(salonID, "prof-unit", "Clienta", "", start, start.Add(time.Hour), time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		return
 	}

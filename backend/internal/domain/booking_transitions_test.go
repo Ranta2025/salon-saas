@@ -12,7 +12,7 @@ import (
 
 func reservaFutura(t *testing.T) Booking {
 	t.Helper()
-	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	day := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 7)
 	b, err := NewBooking("s1", "prof1", "Lía", "555", day.Add(10*time.Hour), day.Add(11*time.Hour))
 	if err != nil {
 		t.Fatalf("reserva base: %v", err)

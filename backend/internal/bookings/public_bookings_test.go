@@ -50,7 +50,7 @@ func TestPublicBooking_sin_profesional_elige_uno_libre(t *testing.T) {
 	env := agendakit.NewPublicEnv(t)
 	start := time.Date(2026, 12, 1, 15, 30, 0, 0, time.UTC) // 09:30 local
 	// prof1 ya tiene ese hueco.
-	ocupada, _ := domain.NewBooking("s1", "prof1", "Ocupa", "", start, start.Add(45*time.Minute))
+	ocupada, _ := mkBooking("s1", "prof1", "Ocupa", "", start, start.Add(45*time.Minute))
 	_ = env.Bookings.Save(ocupada)
 
 	in := agendakit.PublicInput()

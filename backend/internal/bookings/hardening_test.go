@@ -12,7 +12,7 @@ import (
 
 func TestBookingService_profesional_debe_ser_del_salon(t *testing.T) {
 	mems := &testutil.FakeMemberships{}
-	svc := bkg.BookingService{Bookings: &testutil.FakeBookings{}, Memberships: mems}
+	svc := bkg.BookingService{Now: fixedNow, Bookings: &testutil.FakeBookings{}, Memberships: mems}
 	rec := testutil.Miembro(mems, "u-recep", "s1", domain.RoleReception)
 	start := time.Now().UTC().Add(24 * time.Hour)
 

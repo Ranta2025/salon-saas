@@ -50,6 +50,18 @@ type AvailabilityService struct {
 	// tipo de equipo, un hueco se ofrece solo si queda una unidad ACTIVA libre en
 	// todo el intervalo. nil o servicio sin tipo = comportamiento de antes.
 	Resources ports.ResourceRepository
+	// Now decide "hoy" al armar la grilla: los días ya pasados no se ofrecen.
+	// nil = reloj del sistema. Los tests lo fijan para que sus fixtures con
+	// fecha absoluta no se venzan con el calendario.
+	Now func() time.Time
+}
+
+// now es el reloj del servicio: el inyectado, o el del sistema si no hay.
+func (s AvailabilityService) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
 }
 
 // Day calcula los huecos libres de una fecha local del salón, para un servicio
@@ -138,7 +150,7 @@ func (s AvailabilityService) DayExcluding(slug, date, serviceID, professionalID,
 	if err != nil {
 		return DayAvailability{}, err
 	}
-	now := time.Now().UTC()
+	now := s.now()
 	durationMin := service.DurationMin
 	stepMin := settings.SlotStepMin
 

@@ -74,6 +74,18 @@ type PublicBookingService struct {
 	// Deposits es la seña online (F11, D8): nil = este entorno no cobra señas y la
 	// reserva responde y manda el correo exactamente como hoy.
 	Deposits DepositCreator
+	// Now decide "ahora" para la regla de no agendar en el pasado y para el
+	// CreatedAt del turno. nil = reloj del sistema. Los tests lo fijan para que
+	// los fixtures con fecha no se venzan con el calendario.
+	Now func() time.Time
+}
+
+// now es el reloj del servicio: el inyectado, o el del sistema si no hay.
+func (s PublicBookingService) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
 }
 
 // DepositCreator es lo que la reserva pública necesita de la seña (F11, D8). Lo
@@ -287,7 +299,7 @@ func (s PublicBookingService) book(slug string, in PublicBookingInput, out *depo
 		if err != nil {
 			return domain.Booking{}, err
 		}
-		candidate, err := domain.NewBooking(salon.ID, prof, in.ClientName, in.ClientPhone, startsAt, endsAt)
+		candidate, err := domain.NewBookingAt(salon.ID, prof, in.ClientName, in.ClientPhone, startsAt, endsAt, s.now())
 		if err != nil {
 			return domain.Booking{}, err
 		}
