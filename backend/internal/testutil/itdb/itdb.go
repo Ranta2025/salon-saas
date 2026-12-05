@@ -313,3 +313,16 @@ func SeedTenant(t *testing.T, salonID, userID string) {
 		t.Fatalf("seed salon: %v", err)
 	}
 }
+
+// FixedNow es el "ahora" de los fixtures de integración: anterior a cualquier
+// fecha que usen los tests (2025-01-01 en adelante). La base de integración
+// guarda turnos históricos y futuros a propósito, y el reloj de los fixtures no
+// tiene por qué ser el de pared: con el real, las fechas absolutas se vencen
+// solas y los tests empiezan a fallar sin que nadie toque el código.
+func FixedNow() time.Time { return time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC) }
+
+// Booking arma un turno de fixture contra FixedNow: el reemplazo directo de
+// domain.NewBooking en los tests de integración.
+func Booking(salonID, professionalID, clientName, clientPhone string, start, end time.Time) (domain.Booking, error) {
+	return domain.NewBookingAt(salonID, professionalID, clientName, clientPhone, start, end, FixedNow())
+}

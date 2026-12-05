@@ -40,7 +40,7 @@ func TestRace_sameSlot_oneWins(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			b, err := domain.NewBooking("s-it", "prof-it", "Cliente", "", start, end)
+			b, err := itdb.Booking("s-it", "prof-it", "Cliente", "", start, end)
 			if err != nil {
 				errs[i] = err
 				return
