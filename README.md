@@ -6,6 +6,24 @@ real y una PWA offline-first para el mostrador. El objetivo del proyecto es
 mostrar decisiones de ingeniería reales (multi-tenancy, concurrencia, offline,
 puertos/adaptadores) y no un CRUD de juguete.
 
+## Demo
+
+| | |
+|---|---|
+| **App pública** | <https://salon-saas-5p9.pages.dev> |
+| **Panel** | <https://salon-saas-5p9.pages.dev/panel> — `dueno@salon.local` / `SalonDemo2026!` |
+| **API** | <https://salon-saas-api-fawf.onrender.com> (`/health`) |
+
+La demo viene con datos cargados: salón, servicios, equipo, horarios, clientas,
+productos, paquetes y turnos. Podés reservar desde la landing pública y ver el
+turno aparecer en la agenda del panel.
+
+Dos límites del hosting gratuito, dichos de frente: la API **duerme a los 15
+minutos** sin tráfico (la primera visita tarda unos segundos) y los **correos
+están apagados**, porque el free tier bloquea los puertos SMTP. El paso a paso
+del despliegue —incluidas las trampas— está en
+[docs/ops/deploy-free.md](docs/ops/deploy-free.md).
+
 ## Arquitectura (por funcionalidad, hexagonal por dentro)
 
 El código se ordena por **funcionalidad**: cada una es un paquete Go con sus
