@@ -54,6 +54,13 @@ a `/migrations`.
    | `TRUSTED_PROXIES` | los rangos de Render, para que el rate limit no vea la IP del proxy como cliente |
 
    `JWT_SECRET` y `PAYMENT_SIM_SECRET` los genera Render solo.
+
+   **`PAYMENT_SIM_SECRET` no es opcional si vas a sembrar la demo**: sin él el
+   servidor responde `409 El cobro de senas no esta disponible` y el seed muere
+   en el paso de turnos, dejando el salón sin agenda. Y ojo: `render services
+   update` **no acepta variables**, así que si falta hay que recrear el servicio
+   (`render services create` con todos los `--env-var`) — y eso cambia la URL,
+   así que hay que recompilar la SPA.
 3. Health check: `/health` (ya está en el `HEALTHCHECK` del Dockerfile).
 
 ## Paso 3 — Datos de demo
@@ -64,19 +71,31 @@ igual contra `aws-us-east-1` y contra `aws-eu-central-1`. Verificado con un
 cliente `pgx` real, por IPv4 y por IPv6.
 
 La API sí llega a Neon (corre dentro de AWS), así que el seed tiene que correr
-del lado de Render. En el plan free no hay `render jobs create` (responde
-`new paid services not allowed`) y el runtime Docker no admite `--start-command`.
-El hook que sí funciona es el **pre-deploy**:
+del lado de Render o de otra red que sí salga al 5432. Lo que **no** funciona,
+probado una por una:
+
+- `render jobs create` → `new paid services not allowed` (plan free).
+- `--start-command` → `only supported for native runtimes` (runtime Docker).
+- `--pre-deploy-command` → se acepta, pero **no sirve**: el seed no solo escribe
+a la base, también llama a la API por HTTP, y en el pre-deploy la API todavía no
+está escuchando.
+- `render ssh` → exige llave registrada y host key.
+
+Lo que sí funciona es **GitHub Actions** (`.github/workflows/seed-demo.yml`): el
+runner de GitHub llega al 5432 y a la API pública, es gratis y no pide cuentas
+nuevas.
 
 ```bash
-render services update <SERVICE_ID> --pre-deploy-command "SEED_FORCE=1 /seed" --confirm
-render deploys create <SERVICE_ID> --confirm
+gh secret set DEMO_DATABASE_URL < neon-connection-string.txt
+gh workflow run seed-demo.yml --ref <rama> -f api_url=https://<api>.onrender.com
 ```
 
-`SEED_FORCE=1` es obligatorio: sin él el seed se niega a escribir en una base
-que no es local. El seed es **idempotente** (consulta `salons` por slug antes de
-escribir), así que dejarlo en el pre-deploy no duplica datos en cada deploy;
-solo agrega unos segundos de arranque.
+El seed exige **dos seguros explícitos**: `SEED_DEMO=true` (sin eso no hace nada,
+es el freno para que nunca escriba en producción) y `SEED_FORCE=true` (permite
+una base que no es local). Los dos van en el workflow.
+
+Es **idempotente** (consulta `salons` por slug antes de escribir): re-ejecutarlo
+no duplica datos y retoma desde donde falló.
 
 Entrada al panel: `dueno@salon.local` / `SalonDemo2026!`. Slug público: `aurelia`.
 
