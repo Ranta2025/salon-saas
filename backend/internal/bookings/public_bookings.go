@@ -447,7 +447,7 @@ func (s PublicBookingService) replayPayment(salonID string, b domain.Booking) *P
 		return nil // a dead booking never offers a payment link (F11 verifier V2)
 	}
 	order := domain.DepositOrder{SalonID: salonID, BookingID: b.ID}
-	if b.Status == domain.BookingBooked && b.ServiceID != "" && time.Since(b.CreatedAt) <= depositHealWindow {
+	if b.Status == domain.BookingBooked && b.ServiceID != "" && s.now().Sub(b.CreatedAt) <= depositHealWindow {
 		if svc, err := s.Services.FindByID(salonID, b.ServiceID); err == nil {
 			order.PriceCents, order.ClientOpID, order.Description = svc.PriceCents, b.ClientOpID, svc.Name
 		}
