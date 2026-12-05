@@ -18,6 +18,10 @@ on:
       api_url:
         description: Base de la API desplegada, sin barra final
         required: true
+      photos_from_cdn:
+        description: Apuntar la galería a las fotos de Cloudflare Pages (no dependen de MEDIA_DIR)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,3 +53,29 @@ jobs:
           SEED_DEMO: "true"
           SEED_FORCE: "true"
         run: go run ./cmd/seed
+
+      # Las fotos subidas viven en MEDIA_DIR, que en un free tier es efímero: al
+      # dormirse el contenedor los bytes se pierden y las filas quedan apuntando
+      # a la nada. Este paso reapunta las filas a las MISMAS fotos servidas por
+      # Cloudflare Pages (frontend/public/demo), que no expiran. El backend
+      # devuelve la clave tal cual cuando es una URL absoluta.
+      - name: Apuntar la galería al CDN
+        if: inputs.photos_from_cdn
+        env:
+          DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+          CDN: https://salon-saas-5p9.pages.dev/demo
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v cdn="$CDN" <<'SQL'
+          WITH fotos AS (
+            SELECT id, row_number() OVER (ORDER BY created_at, id) AS n
+            FROM salon_photos
+            WHERE salon_id = (SELECT id FROM salons WHERE slug = 'aurelia')
+          )
+          UPDATE salon_photos p
+             SET storage_key = :'cdn' || '/'
+                 || (ARRAY['salon-interior','corte-sillon','manicura-detalle',
+                          'manicura-esmaltado','manicura-lima','manicura-torno',
+                          'manicura-torno-rosa'])[f.n] || '.webp'
+            FROM fotos f
+           WHERE p.id = f.id AND f.n <= 7;
+          SQL

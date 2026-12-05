@@ -100,6 +100,13 @@ func (s GalleryService) Add(actor domain.Membership, salonID string, data []byte
 }
 
 func withURL(slug string, p domain.SalonPhoto) GalleryPhoto {
+	// Una foto cuya clave es una URL absoluta vive FUERA de nuestro
+	// almacenamiento (demo servida desde un CDN, o un bucket público): se devuelve
+	// tal cual. Así la imagen no depende de MEDIA_DIR ni del ciclo de vida del
+	// contenedor, que en un free tier borra el disco al dormirse.
+	if strings.HasPrefix(p.StorageKey, "https://") || strings.HasPrefix(p.StorageKey, "http://") {
+		return GalleryPhoto{SalonPhoto: p, URL: p.StorageKey}
+	}
 	return GalleryPhoto{SalonPhoto: p, URL: PublicGalleryPath(slug, p.ID)}
 }
 
