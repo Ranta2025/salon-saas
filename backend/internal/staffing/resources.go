@@ -46,6 +46,17 @@ type ResourceService struct {
 	Resources   ports.ResourceRepository
 	Services    ports.ServiceRepository
 	Memberships ports.MembershipRepository
+	// Now decide qué turnos son "futuros" al borrar o renombrar una unidad.
+	// nil = reloj del sistema; los tests lo fijan para no depender del calendario.
+	Now func() time.Time
+}
+
+// now es el reloj del servicio: el inyectado, o el del sistema si no hay.
+func (s ResourceService) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
 }
 
 // List trae los tipos del salón con sus unidades y el uso de cada tipo.
@@ -210,7 +221,7 @@ func (s ResourceService) UpdateUnit(actor domain.Membership, salonID, unitID, na
 		}
 		return ResourceUnitUpdate{}, err
 	}
-	future, err := s.Resources.UnitFutureBookings(salonID, updated.ID, time.Now().UTC())
+	future, err := s.Resources.UnitFutureBookings(salonID, updated.ID, s.now().UTC())
 	if err != nil {
 		return ResourceUnitUpdate{}, err
 	}

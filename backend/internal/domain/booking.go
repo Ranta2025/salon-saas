@@ -48,8 +48,19 @@ type Booking struct {
 	CreatedAt  time.Time
 }
 
-// NewBooking valida y crea una reserva activa.
+// NewBooking valida y crea una reserva activa con el reloj del sistema. Quien
+// necesite decidir "ahora" (casos de uso con reloj inyectado, tests
+// deterministas) usa NewBookingAt.
 func NewBooking(salonID, professionalID, clientName, clientPhone string, startsAt, endsAt time.Time) (Booking, error) {
+	return NewBookingAt(salonID, professionalID, clientName, clientPhone, startsAt, endsAt, time.Now())
+}
+
+// NewBookingAt es NewBooking con "ahora" explícito: el reloj entra como
+// parámetro en vez de leerse del paquete. Sin esto, la regla de "no agendar en
+// el pasado" depende del calendario real y todo test con fechas fijas se vence
+// solo al pasar los días. Es el mismo idioma que ya usan packages, payroll o
+// reviews, que reciben Now por inyección.
+func NewBookingAt(salonID, professionalID, clientName, clientPhone string, startsAt, endsAt, now time.Time) (Booking, error) {
 	clientName = strings.TrimSpace(clientName)
 	if salonID == "" || professionalID == "" {
 		return Booking{}, fmt.Errorf("%w: salón y profesional obligatorios", ErrValidation)
@@ -71,7 +82,7 @@ func NewBooking(salonID, professionalID, clientName, clientPhone string, startsA
 	if endsAt.Sub(startsAt) > MaxBookingDuration {
 		return Booking{}, fmt.Errorf("%w: un turno no puede durar más de %d horas", ErrValidation, int(MaxBookingDuration.Hours()))
 	}
-	if startsAt.Before(time.Now().UTC().Add(-bookingClockSkew)) {
+	if startsAt.Before(now.UTC().Add(-bookingClockSkew)) {
 		return Booking{}, fmt.Errorf("%w: no se puede agendar un turno en el pasado", ErrValidation)
 	}
 	return Booking{
@@ -83,7 +94,7 @@ func NewBooking(salonID, professionalID, clientName, clientPhone string, startsA
 		StartsAt:       startsAt.UTC(),
 		EndsAt:         endsAt.UTC(),
 		Status:         BookingBooked,
-		CreatedAt:      time.Now().UTC(),
+		CreatedAt:      now.UTC(),
 	}, nil
 }
 
@@ -110,6 +121,11 @@ func (b Booking) SetStatus(status BookingStatus) (Booking, error) {
 // duración máxima y no en el pasado). professionalID vacío = se queda con el
 // actual. No cambia identidad, cliente ni estado: mover un turno no lo reabre.
 func (b Booking) Reschedule(professionalID string, startsAt, endsAt time.Time) (Booking, error) {
+	return b.RescheduleAt(professionalID, startsAt, endsAt, time.Now())
+}
+
+// RescheduleAt es Reschedule con "ahora" explícito (ver NewBookingAt).
+func (b Booking) RescheduleAt(professionalID string, startsAt, endsAt, now time.Time) (Booking, error) {
 	if p := strings.TrimSpace(professionalID); p != "" {
 		b.ProfessionalID = p
 	}
@@ -122,7 +138,7 @@ func (b Booking) Reschedule(professionalID string, startsAt, endsAt time.Time) (
 	if endsAt.Sub(startsAt) > MaxBookingDuration {
 		return Booking{}, fmt.Errorf("%w: un turno no puede durar más de %d horas", ErrValidation, int(MaxBookingDuration.Hours()))
 	}
-	if startsAt.Before(time.Now().UTC().Add(-bookingClockSkew)) {
+	if startsAt.Before(now.UTC().Add(-bookingClockSkew)) {
 		return Booking{}, fmt.Errorf("%w: no se puede agendar un turno en el pasado", ErrValidation)
 	}
 	b.StartsAt = startsAt.UTC()

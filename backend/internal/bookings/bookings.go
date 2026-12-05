@@ -46,6 +46,18 @@ type BookingService struct {
 	// ClientLinks vincula el turno con la ficha por id o por teléfono (F5, D3-b).
 	// Best-effort: nil o un fallo del UPDATE no tumba el turno.
 	ClientLinks ports.ClientLinkRepository
+	// Now decide "ahora" para la regla de no agendar en el pasado. nil = reloj
+	// del sistema. Los tests lo fijan para que los fixtures con fecha no se
+	// venzan con el calendario.
+	Now func() time.Time
+}
+
+// now es el reloj del servicio: el inyectado, o el del sistema si no hay.
+func (s BookingService) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
 }
 
 // puedeAgendar: recepción y superiores agendan a cualquiera; el profesional solo a sí mismo.
@@ -74,7 +86,7 @@ func (s BookingService) CreateBookingWithOp(actor domain.Membership, salonID, pr
 	if !puedeAgendar(actor, professionalID) {
 		return domain.Booking{}, domain.ErrForbidden
 	}
-	b, err := domain.NewBooking(salonID, professionalID, clientName, clientPhone, startsAt, endsAt)
+	b, err := domain.NewBookingAt(salonID, professionalID, clientName, clientPhone, startsAt, endsAt, s.now())
 	if err != nil {
 		return domain.Booking{}, err
 	}
@@ -200,7 +212,7 @@ func (s BookingService) Update(actor domain.Membership, salonID, bookingID strin
 		if patch.ProfessionalID != nil {
 			professionalID = *patch.ProfessionalID
 		}
-		moved, err := b.Reschedule(professionalID, startsAt, endsAt)
+		moved, err := b.RescheduleAt(professionalID, startsAt, endsAt, s.now())
 		if err != nil {
 			return domain.Booking{}, err
 		}

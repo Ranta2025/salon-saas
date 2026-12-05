@@ -227,7 +227,7 @@ func TestBookingService_staff_sin_servicio(t *testing.T) {
 	svc := bkg.BookingService{Bookings: bookings, Memberships: mems}
 	rec := testutil.Recepcionista(mems)
 	testutil.Miembro(mems, "prof1", "s1", domain.RoleProfessional)
-	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	day := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 7)
 
 	b, err := svc.CreateBooking(rec, "s1", "prof1", "Lía", "555", day.Add(10*time.Hour), day.Add(11*time.Hour))
 	if err != nil {

@@ -70,7 +70,7 @@ func TestValidateSaleItems_rechaza_el_pedido_crudo(t *testing.T) {
 
 // B-18: una reserva no dura más de 12 h ni arranca en el pasado.
 func TestBooking_duracion_y_pasado(t *testing.T) {
-	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	day := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 7)
 	start := day.Add(9 * time.Hour)
 	if _, err := NewBooking("s", "p1", "Lía", "", start, start.Add(MaxBookingDuration+time.Minute)); !errors.Is(err, ErrValidation) {
 		t.Fatalf("más de %v debe dar ErrValidation, dio %v", MaxBookingDuration, err)

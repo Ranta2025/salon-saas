@@ -20,7 +20,7 @@ func bookingFixture(t *testing.T) (*bkg.BookingService, *testutil.FakeBookings, 
 	mems := &testutil.FakeMemberships{}
 	events := &testutil.FakeEvents{}
 	notifier := &testutil.FakeNotifier{}
-	svc := bkg.BookingService{Bookings: bookings, Memberships: mems, Events: events, Notifier: notifier}
+	svc := bkg.BookingService{Now: fixedNow, Bookings: bookings, Memberships: mems, Events: events, Notifier: notifier}
 	testutil.Miembro(mems, "recep", "s1", domain.RoleReception)
 	testutil.Miembro(mems, "owner", "s1", domain.RoleOwner)
 	testutil.Miembro(mems, "prof1", "s1", domain.RoleProfessional)
@@ -101,7 +101,7 @@ func TestBookingUpdate_permisos(t *testing.T) {
 	if _, err := svc.Update(owner, "s1", "no-existe", bkg.BookingPatch{Status: &status}); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("turno inexistente: %v", err)
 	}
-	ajena, _ := domain.NewBooking("s2", "prof1", "Otra", "", time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), time.Date(2026, 12, 1, 11, 0, 0, 0, time.UTC))
+	ajena, _ := mkBooking("s2", "prof1", "Otra", "", time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC), time.Date(2026, 12, 1, 11, 0, 0, 0, time.UTC))
 	_ = svc.Bookings.Save(ajena)
 	if _, err := svc.Update(owner, "s1", ajena.ID, bkg.BookingPatch{Status: &status}); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("turno de otro salón: %v", err)
@@ -131,7 +131,7 @@ func TestBookingUpdate_reprogramar(t *testing.T) {
 	}
 
 	// Mover a un hueco ocupado: 409 (anti-solape), sin tocar la reserva.
-	ocupada, _ := domain.NewBooking("s1", "prof1", "Ocupa", "", start.Add(5*time.Hour), start.Add(6*time.Hour))
+	ocupada, _ := mkBooking("s1", "prof1", "Ocupa", "", start.Add(5*time.Hour), start.Add(6*time.Hour))
 	_ = svc.Bookings.Save(ocupada)
 	badStart, badEnd := ocupada.StartsAt, ocupada.EndsAt
 	if _, err := svc.Update(owner, "s1", b.ID, bkg.BookingPatch{StartsAt: &badStart, EndsAt: &badEnd}); !errors.Is(err, domain.ErrAlreadyExists) {

@@ -181,10 +181,22 @@ func localAt(t *testing.T, hour, minute int) time.Time {
 	return time.Date(2026, 12, 1, hour, minute, 0, 0, loc)
 }
 
+// coverNow fija "hoy" al arranque del día de las fixtures (1 de diciembre de
+// 2026, hora local del salón). Sin esto, NewBooking compara contra el reloj real
+// y estos tests se vencen solos cuando ese día queda en el pasado.
+func coverNow(t *testing.T) time.Time {
+	t.Helper()
+	loc, err := time.LoadLocation("America/Mexico_City")
+	if err != nil {
+		t.Fatalf("zona: %v", err)
+	}
+	return time.Date(2026, 12, 1, 0, 0, 0, 0, loc)
+}
+
 // seedBooking deja un turno reservado del salón de prueba.
 func seedBooking(t *testing.T, env *coverEnv, id, userID string, start time.Time, minutes int, serviceID string) domain.Booking {
 	t.Helper()
-	b, err := domain.NewBooking("s1", userID, "Lía", "555", start, start.Add(time.Duration(minutes)*time.Minute))
+	b, err := domain.NewBookingAt("s1", userID, "Lía", "555", start, start.Add(time.Duration(minutes)*time.Minute), coverNow(t))
 	if err != nil {
 		t.Fatalf("turno %s: %v", id, err)
 	}
@@ -628,7 +640,7 @@ func TestCoverage_cancel_booking_records_reason(t *testing.T) {
 // compartir la lectura de turnos y el aviso.
 func TestCoverage_preserve_booking_patch_status_and_reschedule(t *testing.T) {
 	env := newCoverEnv(t)
-	bookSvc := bkg.BookingService{Bookings: env.bookings, Memberships: env.mems, Settings: env.svc.Settings, Notifier: env.notifier}
+	bookSvc := bkg.BookingService{Bookings: env.bookings, Memberships: env.mems, Settings: env.svc.Settings, Notifier: env.notifier, Now: func() time.Time { return coverNow(t) }}
 	b := seedBooking(t, env, "b-10", "ana", localAt(t, 10, 0), 45, "")
 
 	// Estado: cancelar por el PATCH clásico.
@@ -760,12 +772,17 @@ func TestCoverage_reassign_tracks_who_covered(t *testing.T) {
 func TestBooking_patch_leaves_covered_from(t *testing.T) {
 	bookings := &testutil.FakeBookings{}
 	mems := &testutil.FakeMemberships{}
-	svc := bkg.BookingService{Bookings: bookings, Memberships: mems}
+	// El servicio valida "no agendar en el pasado" contra su reloj: si usa el
+	// real, el turno del fixture (coverNow + 48h) ya nació vencido.
+	svc := bkg.BookingService{Bookings: bookings, Memberships: mems, Now: func() time.Time { return coverNow(t) }}
 	rec := testutil.Recepcionista(mems)
 	testutil.Miembro(mems, "prof1", "s1", domain.RoleProfessional)
 
-	start := time.Now().UTC().Add(48 * time.Hour).Truncate(time.Minute)
-	b, err := domain.NewBooking("s1", "prof1", "Lía", "555", start, start.Add(45*time.Minute))
+	// El turno se arma contra el MISMO reloj que valida el servicio: con
+	// time.Now() acá y coverNow() allá, el fixture dependía otra vez del
+	// calendario real y el test pasaba por casualidad.
+	start := coverNow(t).Add(48 * time.Hour).Truncate(time.Minute)
+	b, err := domain.NewBookingAt("s1", "prof1", "Lía", "555", start, start.Add(45*time.Minute), coverNow(t))
 	if err != nil {
 		t.Fatalf("turno: %v", err)
 	}

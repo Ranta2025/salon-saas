@@ -17,7 +17,7 @@ import (
 func TestBooking_staff_solo_agenda_para_quien_atiende(t *testing.T) {
 	bookings := &testutil.FakeBookings{}
 	mems := &testutil.FakeMemberships{}
-	svc := bkg.BookingService{Bookings: bookings, Memberships: mems}
+	svc := bkg.BookingService{Now: fixedNow, Bookings: bookings, Memberships: mems}
 	rec := testutil.Recepcionista(mems)
 	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	start, end := day.Add(10*time.Hour), day.Add(11*time.Hour)

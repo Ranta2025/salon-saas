@@ -54,7 +54,7 @@ func coverageFixture(t *testing.T) (*bookingspostgres.Bookings, *bookingspostgre
 // coverageBooking arma un turno reservado del fixture.
 func coverageBooking(t *testing.T, id, userID string, start time.Time, minutes int) domain.Booking {
 	t.Helper()
-	b, err := domain.NewBooking("s-it-f2d3", userID, "Lía", "555", start, start.Add(time.Duration(minutes)*time.Minute))
+	b, err := itdb.Booking("s-it-f2d3", userID, "Lía", "555", start, start.Add(time.Duration(minutes)*time.Minute))
 	if err != nil {
 		t.Fatalf("turno %s: %v", id, err)
 	}

@@ -345,7 +345,7 @@ func TestProfessionalServices_IT(t *testing.T) {
 	// que lo tenía queda sin servicio (SET NULL), no sin turno.
 	bookings := bookingspostgres.Bookings{Pool: pool}
 	start := time.Date(2026, 12, 2, 15, 0, 0, 0, time.UTC)
-	b, err := domain.NewBooking("s-it-f2c", "u-it-f2c-pro", "Lía", "555", start, start.Add(45*time.Minute))
+	b, err := itdb.Booking("s-it-f2c", "u-it-f2c-pro", "Lía", "555", start, start.Add(45*time.Minute))
 	if err != nil {
 		t.Fatalf("turno: %v", err)
 	}
@@ -376,7 +376,7 @@ func TestProfessionalServices_IT(t *testing.T) {
 		t.Fatalf("ON DELETE SET NULL no limpió el servicio del turno: %q", stored.ServiceID)
 	}
 	// Y un turno sin servicio (calendario) sigue guardándose y leyéndose.
-	plain, _ := domain.NewBooking("s-it-f2c", "u-it-f2c-pro", "Ana", "", start.Add(2*time.Hour), start.Add(3*time.Hour))
+	plain, _ := itdb.Booking("s-it-f2c", "u-it-f2c-pro", "Ana", "", start.Add(2*time.Hour), start.Add(3*time.Hour))
 	if err := bookings.Save(plain); err != nil {
 		t.Fatalf("turno sin servicio: %v", err)
 	}

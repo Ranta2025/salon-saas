@@ -50,7 +50,7 @@ func TestPublicBooking_sin_profesional_elige_uno_libre(t *testing.T) {
 	env := agendakit.NewPublicEnv(t)
 	start := time.Date(2026, 12, 1, 15, 30, 0, 0, time.UTC) // 09:30 local
 	// prof1 ya tiene ese hueco.
-	ocupada, _ := domain.NewBooking("s1", "prof1", "Ocupa", "", start, start.Add(45*time.Minute))
+	ocupada, _ := mkBooking("s1", "prof1", "Ocupa", "", start, start.Add(45*time.Minute))
 	_ = env.Bookings.Save(ocupada)
 
 	in := agendakit.PublicInput()
@@ -88,7 +88,9 @@ func TestPublicBooking_validacion(t *testing.T) {
 		{"servicio inactivo", func(in *bkg.PublicBookingInput) { in.ServiceID = env.Viejo.ID }},
 		{"sin nombre", func(in *bkg.PublicBookingInput) { in.ClientName = "" }},
 		{"sin fecha", func(in *bkg.PublicBookingInput) { in.StartsAt = time.Time{} }},
-		{"en el pasado", func(in *bkg.PublicBookingInput) { in.StartsAt = time.Now().UTC().Add(-48 * time.Hour) }},
+		// El reloj del servicio es agendakit.FixedNow: "en el pasado" tiene que
+		// medirse contra ESE reloj, no contra el real, o el caso deja de ser pasado.
+		{"en el pasado", func(in *bkg.PublicBookingInput) { in.StartsAt = agendakit.FixedNow().Add(-48 * time.Hour) }},
 		{"antes de abrir", func(in *bkg.PublicBookingInput) { in.StartsAt = time.Date(2026, 12, 1, 14, 0, 0, 0, time.UTC) }},
 		{"termina después de cerrar", func(in *bkg.PublicBookingInput) { in.StartsAt = time.Date(2026, 12, 1, 17, 30, 0, 0, time.UTC) }},
 		{"profesional ajeno", func(in *bkg.PublicBookingInput) { in.ProfessionalID = "prof-ajeno" }},

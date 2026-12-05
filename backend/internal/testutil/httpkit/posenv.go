@@ -190,6 +190,12 @@ type Env struct {
 	Deps    httpapi.Deps
 }
 
+// testNow es el "ahora" del arnés HTTP. Los fixtures piden turnos en fechas
+// absolutas (2026-12-01, 2026-03-08...), así que con el reloj real esos días
+// terminan en el pasado y la suite se vence sola con el calendario. Fijándolo
+// al arranque de 2026 los fixtures quedan siempre en el futuro.
+func testNow() time.Time { return time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC) }
+
 func NewPOSEnv() *Env {
 	gin.SetMode(gin.TestMode)
 	env := &Env{
@@ -227,7 +233,7 @@ func NewPOSEnv() *Env {
 	authSvc := auth.AuthService{Users: env.Users, Hasher: hasher, Tokens: tokens}
 	tenSvc := team.TenantService{Salons: env.Salons, Memberships: env.Mems}
 	notifSvc := notifications.NotificationService{Notifications: env.Notifications, Salons: env.Mems, Events: env.Events}
-	bookSvc := bookings.BookingService{Bookings: env.Bookings, Memberships: env.Mems, Events: env.Events, Notifier: notifSvc}
+	bookSvc := bookings.BookingService{Bookings: env.Bookings, Memberships: env.Mems, Events: env.Events, Notifier: notifSvc, Now: testNow}
 	svcSvc := staffing.ServiceService{Services: env.Services, Memberships: env.Mems, Professionals: env.Professionals, Resources: env.Resources}
 	saleSvc := pos.SaleService{Sales: env.Sales, Services: env.Services, Memberships: env.Mems, Events: env.Events}
 	cashSvc := pos.CashCloseService{CashCloses: env.Closes, Sales: env.Sales, Memberships: env.Mems, Tx: &CashTx{Closes: env.Closes, Sales: env.Sales}, Events: env.Events, Notifier: notifSvc}
@@ -276,13 +282,14 @@ func NewPOSEnv() *Env {
 	availabilitySvc := bookings.AvailabilityService{
 		Salons: env.Salons, Services: env.Services, Settings: env.Settings,
 		Staff: env.Mems, Bookings: env.Bookings, Professionals: env.Professionals, Hours: env.Weekly,
-		TimeOff: env.TimeOff,
+		TimeOff: env.TimeOff, Now: testNow,
 	}
 	publicBookingSvc := bookings.PublicBookingService{
 		Salons: env.Salons, Services: env.Services, Settings: env.Settings,
 		Staff: env.Mems, Bookings: env.Bookings, Professionals: env.Professionals, Hours: env.Weekly,
 		TimeOff: env.TimeOff,
 		Events:  env.Events, Notifier: notifSvc, Mailer: env.Mailer, Emails: env.BookingEmails,
+		Now: testNow,
 	}
 	env.Signer = security.NewPhotoSigner("test-secret")
 	hub := realtime.NewHub(tokens, env.Mems, realtime.HubOrigins("http://localhost:5173"))
@@ -309,7 +316,7 @@ func NewPOSEnv() *Env {
 		},
 		TimeOff:     scheduleshttpapi.TimeOffHandler{TimeOff: timeOffSvc, Memberships: env.Mems},
 		Absences:    scheduleshttpapi.AbsenceHandler{Coverage: coverageSvc, Memberships: env.Mems},
-		Resources:   staffinghttpapi.ResourceHandler{Resources: staffing.ResourceService{Resources: env.Resources, Services: env.Services, Memberships: env.Mems}, Memberships: env.Mems},
+		Resources:   staffinghttpapi.ResourceHandler{Resources: staffing.ResourceService{Resources: env.Resources, Services: env.Services, Memberships: env.Mems, Now: testNow}, Memberships: env.Mems},
 		Invitations: teamhttpapi.InvitationHandler{Invitations: invitationSvc, Public: invitationPublicSvc, Memberships: env.Mems},
 		// F13: reseñas posvisita (enlace público y panel). El límite por IP no
 		// se cablea en los tests: todas las peticiones vienen de la misma IP.

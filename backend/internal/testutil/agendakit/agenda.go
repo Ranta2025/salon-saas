@@ -43,6 +43,11 @@ type PublicEnv struct {
 	Emails *testutil.FakeBookingEmails
 }
 
+// FixedNow es el "ahora" de los fixtures de agenda. Piden turnos en fechas
+// absolutas (2026-12-01, 2026-03-08...), así que con el reloj real se vencen
+// solas al pasar los días. El arranque de 2026 las deja siempre en el futuro.
+func FixedNow() time.Time { return time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC) }
+
 func NewPublicEnv(t *testing.T) *PublicEnv {
 	t.Helper()
 	salon := domain.Salon{ID: "s1", Slug: "navajas-oro", Name: "Navajas de Oro"}
@@ -78,13 +83,13 @@ func NewPublicEnv(t *testing.T) *PublicEnv {
 		Avail: bkg.AvailabilityService{
 			Salons: salons, Services: services, Settings: settings, Staff: staff,
 			Bookings: bookings, Professionals: profs, Hours: hours, TimeOff: timeOff,
-			Resources: resources,
+			Resources: resources, Now: FixedNow,
 		},
 		Book: bkg.PublicBookingService{
 			Salons: salons, Services: services, Settings: settings, Staff: staff,
 			Bookings: bookings, Professionals: profs, Clients: clients,
 			Events: events, Notifier: notifier, Hours: hours, TimeOff: timeOff,
-			Resources: resources,
+			Resources: resources, Now: FixedNow,
 		},
 		Bookings: bookings, Staff: staff, Profs: profs, Settings: settings, Services: services, Clients: clients,
 		Hours: hours, TimeOff: timeOff, Resources: resources,

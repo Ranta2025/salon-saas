@@ -65,7 +65,7 @@ func TestBooking_link_best_effort_y_replay(t *testing.T) {
 	bookings := &testutil.FakeBookings{}
 	mems := &testutil.FakeMemberships{}
 	links := &fakeClientLinks{}
-	svc := bkg.BookingService{Bookings: bookings, Memberships: mems, ClientLinks: links}
+	svc := bkg.BookingService{Now: fixedNow, Bookings: bookings, Memberships: mems, ClientLinks: links}
 	rec := testutil.Recepcionista(mems)
 	testutil.Miembro(mems, "prof1", "s1", domain.RoleProfessional)
 	day := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)

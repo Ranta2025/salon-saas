@@ -53,7 +53,7 @@ func newAgendaEnv(t *testing.T) *agendaEnv {
 	_ = services.Save(corte)
 
 	return &agendaEnv{
-		svc: bkg.BookingService{
+		svc: bkg.BookingService{Now: fixedNow,
 			Bookings: bookings, Memberships: mems, Services: services, Resources: res,
 		},
 		bookings: bookings, res: res, services: services, mems: mems,
@@ -67,7 +67,7 @@ func newAgendaEnv(t *testing.T) *agendaEnv {
 // seedUnidad deja un turno con unidad y servicio (los que ocupan equipo).
 func (e *agendaEnv) seedUnidad(t *testing.T, professionalID, unitID string, start, end time.Time) domain.Booking {
 	t.Helper()
-	b, err := domain.NewBooking("s1", professionalID, "Clienta", "", start, end)
+	b, err := mkBooking("s1", professionalID, "Clienta", "", start, end)
 	if err != nil {
 		t.Fatalf("turno: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestBooking_sin_unidad_no_necesita_equipo(t *testing.T) {
 	env.seedUnidad(t, "bea", env.unitA, day.Add(14*time.Hour), day.Add(15*time.Hour))
 	env.seedUnidad(t, "bea", env.unitB, day.Add(15*time.Hour), day.Add(16*time.Hour))
 
-	b, err := domain.NewBooking("s1", "ana", "Clienta", "", day.Add(10*time.Hour), day.Add(11*time.Hour))
+	b, err := mkBooking("s1", "ana", "Clienta", "", day.Add(10*time.Hour), day.Add(11*time.Hour))
 	if err != nil {
 		t.Fatalf("turno: %v", err)
 	}

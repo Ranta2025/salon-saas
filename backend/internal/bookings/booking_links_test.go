@@ -353,7 +353,7 @@ func TestBookingLink_confirmacion_y_recordatorio_llevan_enlace(t *testing.T) {
 	}
 
 	// Recordatorio: el servicio emite un token nuevo para ese turno.
-	b, err := domain.NewBooking("s1", "prof1", "Lía", "555", at(120), at(120).Add(45*time.Minute))
+	b, err := mkBooking("s1", "prof1", "Lía", "555", at(120), at(120).Add(45*time.Minute))
 	if err != nil {
 		t.Fatalf("turno del recordatorio: %v", err)
 	}
@@ -540,7 +540,7 @@ func TestBookingLink_reschedule_a_horario_ocupado(t *testing.T) {
 	_, at := linkDay()
 	_, token := env.bookWithEmail(t, at(0), "prof1")
 	// Otro turno del mismo profesional a las 10:00.
-	ocupado, err := domain.NewBooking("s1", "prof1", "Otra", "", at(60), at(60).Add(45*time.Minute))
+	ocupado, err := mkBooking("s1", "prof1", "Otra", "", at(60), at(60).Add(45*time.Minute))
 	if err != nil {
 		t.Fatalf("turno ocupado: %v", err)
 	}
@@ -609,7 +609,7 @@ func TestBookingLink_otro_salon_nunca_se_toca(t *testing.T) {
 	env.withMailer()
 	_, at := linkDay()
 	// Un turno de s2 y una fila de enlace que dice s1.
-	ajeno, err := domain.NewBooking("s2", "prof9", "De otro salón", "", at(0), at(0).Add(45*time.Minute))
+	ajeno, err := mkBooking("s2", "prof9", "De otro salón", "", at(0), at(0).Add(45*time.Minute))
 	if err != nil {
 		t.Fatalf("turno ajeno: %v", err)
 	}
@@ -677,7 +677,7 @@ func TestBookingLink_cancelar_libera_el_hueco(t *testing.T) {
 func TestAvailability_Day_y_DayExcluding(t *testing.T) {
 	env := newLinkEnv(t)
 	date, at := linkDay()
-	own, err := domain.NewBooking("s1", "prof1", "Lía", "", at(30), at(30).Add(45*time.Minute))
+	own, err := mkBooking("s1", "prof1", "Lía", "", at(30), at(30).Add(45*time.Minute))
 	if err != nil {
 		t.Fatalf("turno: %v", err)
 	}

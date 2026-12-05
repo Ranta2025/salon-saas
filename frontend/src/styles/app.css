@@ -65,24 +65,43 @@
   color: var(--champagne);
 }
 
-.shell__nav ul {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.35rem;
+/* Navegación por secciones. Con 24 entradas en una grilla de píldoras el panel
+   se leía como una pared sin jerarquía; ahora cada sección tiene su rótulo y las
+   entradas van en columna, alineadas a la izquierda, que es lo que vuelve
+   escaneable una barra lateral. */
+.shell__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.shell__nav-group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.shell__nav-label {
+  margin: 0 0 0.3rem 0.65rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--champagne);
+  opacity: 0.7;
 }
 
 .shell__nav a {
   display: block;
-  padding: 0.5rem 0.35rem;
-  border-radius: var(--radius-pill);
-  font-size: 0.8125rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  text-align: center;
+  text-align: left;
   text-decoration: none;
   color: var(--cream-soft);
-  white-space: nowrap;
-  border: 1px solid transparent;
-  transition: background-color var(--transition), color var(--transition);
+  border-left: 2px solid transparent;
+  transition: background-color var(--transition), color var(--transition), border-color var(--transition);
 }
 
 .shell__nav a:hover {
@@ -91,8 +110,9 @@
 }
 
 .shell__nav a.active {
-  background: var(--champagne);
-  color: var(--plum);
+  background: var(--nav-hover);
+  color: var(--champagne);
+  border-left-color: var(--champagne);
 }
 
 .shell__nav a:focus-visible {
@@ -355,9 +375,10 @@
     gap: 0.2rem;
   }
 
-  .shell__nav ul {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.2rem;
+  /* La grilla de columnas existía para meter las entradas planas en dos filas.
+     Con secciones, la columna es la que se lee. */
+  .shell__nav-group ul {
+    gap: 0.1rem;
   }
 
   .shell__nav a {
@@ -2249,10 +2270,13 @@
   /* Every entry keeps its whole label: five columns on phones so the tenth
      entry («Puestos», the equipment page of F2e) still fits in two rows at 375
      and 390 px, no scrolling. */
-  .shell__nav ul {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.2rem;
+  /* Las secciones van en columna también en el teléfono: la grilla de cinco
+     columnas existía para meter 24 entradas planas en dos filas, y era justo lo
+     que las volvía ilegibles. */
+  .shell__nav-group ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
     padding: 0;
   }
 
@@ -2263,13 +2287,13 @@
   .shell__nav a {
     display: flex;
     align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 0 0.1rem;
-    font-size: 0.75rem;
+    justify-content: flex-start;
+    min-height: 40px;
+    padding: 0 0.65rem;
+    font-size: 0.8125rem;
     letter-spacing: 0;
     white-space: nowrap;
-    border-radius: var(--radius-sm);
+    border-radius: 0.5rem;
   }
 
   /* The top bar keeps one compact row: the currency note is repeated on the

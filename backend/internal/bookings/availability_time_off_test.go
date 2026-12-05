@@ -165,7 +165,7 @@ func TestStaffBooking_ignores_time_off(t *testing.T) {
 	if err := mems.Save(pro); err != nil {
 		t.Fatalf("membership: %v", err)
 	}
-	staff := bkg.BookingService{Bookings: env.Bookings, Memberships: mems}
+	staff := bkg.BookingService{Now: fixedNow, Bookings: env.Bookings, Memberships: mems}
 
 	start := localDay(t, 1, 10, 0)
 	b, err := staff.CreateBooking(reception, "s1", "prof1", "Lía", "555", start, start.Add(45*time.Minute))

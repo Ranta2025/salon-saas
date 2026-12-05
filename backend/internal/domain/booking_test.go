@@ -10,7 +10,7 @@ func slot(day time.Time, h1, h2 int) (time.Time, time.Time) {
 }
 
 func TestBooking_overlaps(t *testing.T) {
-	day := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	day := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 7)
 	s1, e1 := slot(day, 10, 11)
 	b, err := NewBooking("s", "prof1", "Lía", "555", s1, e1)
 	if err != nil {

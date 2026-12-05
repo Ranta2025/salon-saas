@@ -1,0 +1,63 @@
+# Blueprint de Render para el despliegue de demostración (0 USD).
+#
+# La API va en Render porque es el único free tier que corre un Dockerfile
+# arbitrario sin tarjeta. La base NO va acá: el Postgres free de Render expira a
+# los 30 días. La postgres la aporta Neon y la SPA la sirve Cloudflare Pages.
+# Paso a paso completo: docs/ops/deploy-free.md
+#
+# Secretos: todo lo que dice `sync: false` se carga a mano en el dashboard de
+# Render. Nada de esto se versiona.
+
+services:
+  - type: web
+    name: salon-saas-api
+    runtime: docker
+    plan: free
+    region: oregon
+    # El contexto es backend/ y no la raíz: el Dockerfile espera go.mod al lado.
+    dockerContext: ./backend
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /health
+    envVars:
+      # Render lo genera y no lo muestra: no hace falta inventarlo.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENT_SIM_SECRET
+        generateValue: true
+      # Gin en release: sin esto la API arranca en modo debug y loguea de más.
+      - key: GIN_MODE
+        value: release
+      # Neon exige TLS. Con sslmode=disable (el default del compose local) la
+      # conexión se cae.
+      - key: DATABASE_URL
+        sync: false
+      # Exactamente el origen de la SPA en Pages, sin barra final.
+      # Ejemplo: https://salon-saas.pages.dev
+      - key: CORS_ORIGINS
+        sync: false
+      # La misma URL de Pages: es la base de los enlaces de un solo uso que
+      # viajan en la confirmación.
+      - key: APP_URL
+        sync: false
+      # Render termina el TLS en su proxy. Sin esto la API ve la IP del proxy
+      # como IP del cliente y el rate limit se aplica a todo el mundo junto.
+      - key: TRUSTED_PROXIES
+        sync: false
+      # El filesystem de Render free es efímero: las fotos se pierden en cada
+      # deploy. Para la demo alcanza; para persistirlas ver S3/R2 en el runbook.
+      - key: MEDIA_DIR
+        value: /media
+      # Correos APAGADOS a propósito: Render free bloquea 25/465/587 y un SMTP
+      # que no conecta hace fallar los envíos. Vacío = la API arranca y loguea
+      # "email deshabilitado" (ver docs/ops/environment.md).
+      - key: SMTP_HOST
+        value: ""
+      # Intervalos de los jobs internos: se dejan los defaults del compose.
+      - key: REMINDER_INTERVAL
+        value: 60s
+      - key: DEPOSIT_INTERVAL
+        value: 60s
+      - key: REVIEW_INTERVAL
+        value: 5m
+      - key: WAITLIST_INTERVAL
+        value: 60s

@@ -25,7 +25,7 @@ func bookingTimeEnv(t *testing.T) (*bkg.BookingService, *testutil.FakeBookings, 
 		SalonID: "s1", Timezone: "America/Mexico_City", OpenTime: "09:00", CloseTime: "19:00", SlotStepMin: 30,
 	}}}
 	events := &testutil.FakeEvents{}
-	svc := &bkg.BookingService{Bookings: bookings, Memberships: mems, Settings: settings, Events: events, Notifier: notifier}
+	svc := &bkg.BookingService{Now: fixedNow, Bookings: bookings, Memberships: mems, Settings: settings, Events: events, Notifier: notifier}
 	testutil.Miembro(mems, "prof1", "s1", domain.RoleProfessional)
 	rec := testutil.Recepcionista(mems)
 	return svc, bookings, mems, events, notifier, rec
