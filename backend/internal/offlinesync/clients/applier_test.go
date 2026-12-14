@@ -2,6 +2,7 @@ package clients
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -15,6 +16,8 @@ import (
 // almacenamiento, así que el test prueba exactamente lo que el applier toca.
 type saverFake struct {
 	saved []domain.Client
+	// bajas son los pares "salón/id/true|false" que el applier pidió, en orden.
+	bajas []string
 	fail  error
 }
 
@@ -23,6 +26,14 @@ func (s *saverFake) Save(c domain.Client) error {
 		return s.fail
 	}
 	s.saved = append(s.saved, c)
+	return nil
+}
+
+func (s *saverFake) SetDeleted(salonID, clientID string, deleted bool) error {
+	if s.fail != nil {
+		return s.fail
+	}
+	s.bajas = append(s.bajas, fmt.Sprintf("%s/%s/%v", salonID, clientID, deleted))
 	return nil
 }
 
@@ -36,7 +47,7 @@ func entity(id string, deleted bool, fields map[string]any) cauce.Entity {
 
 func TestApplyEscribeLaFichaConElIdDelTelefono(t *testing.T) {
 	saved := &saverFake{}
-	a := Applier{Clients: saved}
+	a := Applier{Clients: saved, Deleted: saved}
 
 	err := a.Apply(context.Background(), "s-1", entity("c-9", false, map[string]any{
 		"name": "Lía", "phone": "11 5555-1234", "email": "lia@mail.com",
@@ -63,23 +74,30 @@ func TestApplyEscribeLaFichaConElIdDelTelefono(t *testing.T) {
 	if c.CreatedAt.IsZero() {
 		t.Fatal("la fecha de alta tiene que quedar sellada, como en cualquier otra vía")
 	}
+	// Una ficha viva se guarda y se le levanta la baja: si venía dada de baja, vuelve.
+	if len(saved.bajas) != 1 || saved.bajas[0] != "s-1/c-9/false" {
+		t.Fatalf("bajas = %v, quiere levantar la baja de s-1/c-9", saved.bajas)
+	}
 }
 
-// TestApplyNoEscribeLasBajasYLasAnota es la decisión de producto pendiente, hecha
-// explícita: la baja no se aplica porque borrar rompería turnos y ventas, pero
-// tampoco se descarta sin dejar rastro.
-func TestApplyNoEscribeLasBajasYLasAnota(t *testing.T) {
+// TestApplyDaDeBajaSinBorrarLaFicha es la decisión del usuario hecha código: la
+// clienta borrada en un teléfono se da de BAJA. La fila queda (turnos y ventas la
+// referencian), desaparece de las lecturas, y el id queda anotado en Bajas.
+func TestApplyDaDeBajaSinBorrarLaFicha(t *testing.T) {
 	saved := &saverFake{}
-	a := Applier{Clients: saved}
+	a := Applier{Clients: saved, Deleted: saved}
 
 	if err := a.Apply(context.Background(), "s-1", entity("c-9", true, map[string]any{"name": "Lía"})); err != nil {
 		t.Fatalf("apply de una baja: %v", err)
 	}
 	if len(saved.saved) != 0 {
-		t.Fatalf("escribió %d fichas de una baja, quiere 0", len(saved.saved))
+		t.Fatalf("escribió %d fichas de una baja, quiere 0: una baja no reescribe", len(saved.saved))
 	}
-	if len(a.Skipped) != 1 || a.Skipped[0] != "c-9" {
-		t.Fatalf("Skipped = %v, quiere la ficha c-9 anotada", a.Skipped)
+	if len(saved.bajas) != 1 || saved.bajas[0] != "s-1/c-9/true" {
+		t.Fatalf("bajas = %v, quiere dar de baja s-1/c-9", saved.bajas)
+	}
+	if len(a.Bajas) != 1 || a.Bajas[0] != "c-9" {
+		t.Fatalf("Bajas = %v, quiere la ficha c-9 anotada", a.Bajas)
 	}
 }
 
@@ -97,7 +115,7 @@ func TestApplyRechazaLoQueNoEntiende(t *testing.T) {
 	for nombre, e := range casos {
 		t.Run(nombre, func(t *testing.T) {
 			saved := &saverFake{}
-			a := Applier{Clients: saved}
+			a := Applier{Clients: saved, Deleted: saved}
 			if err := a.Apply(context.Background(), "s-1", e); err == nil {
 				t.Fatal("tenía que rechazarlo")
 			}
@@ -108,9 +126,18 @@ func TestApplyRechazaLoQueNoEntiende(t *testing.T) {
 	}
 }
 
+// TestApplySinAlmacenamientoFallaClaro: un puerto sin cablear es un error de armado.
+// Devolver un error lo dice; un panic en el camino del push tira el request entero.
+func TestApplySinAlmacenamientoFallaClaro(t *testing.T) {
+	a := Applier{}
+	if err := a.Apply(context.Background(), "s-1", entity("c-1", false, map[string]any{"name": "Lía"})); err == nil {
+		t.Fatal("un applier sin almacenamiento tiene que decirlo")
+	}
+}
+
 func TestApplyPropagaElErrorDelAlmacenamiento(t *testing.T) {
 	saved := &saverFake{fail: domain.ErrValidation}
-	a := Applier{Clients: saved}
+	a := Applier{Clients: saved, Deleted: saved}
 
 	if err := a.Apply(context.Background(), "s-1", entity("c-1", false, map[string]any{"name": "Lía"})); err == nil {
 		t.Fatal("un fallo al guardar tiene que propagarse, no tragarse")
@@ -137,7 +164,7 @@ func TestProjectAplicaElLogResueltoAlmacen(t *testing.T) {
 	}
 
 	saved := &saverFake{}
-	a := Applier{Clients: saved}
+	a := Applier{Clients: saved, Deleted: saved}
 	n, err := cauce.Project(ctx, log, "s-1", &a)
 	if err != nil {
 		t.Fatalf("project: %v", err)

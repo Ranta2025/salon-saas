@@ -40,7 +40,7 @@ func (r Clients) Save(c domain.Client) error {
 func (r Clients) FindByPhone(salonID, phone string) (domain.Client, error) {
 	row := r.Pool.QueryRow(context.Background(),
 		`SELECT `+clientColumns+` FROM clients
-		 WHERE salon_id=$1 AND phone_norm=$2
+		 WHERE salon_id=$1 AND phone_norm=$2 AND deleted_at IS NULL
 		 ORDER BY created_at, id LIMIT 1`, salonID, domain.NormalizePhone(phone))
 	c, err := scanClient(row.Scan)
 	if err != nil {
@@ -54,7 +54,7 @@ func (r Clients) FindByPhone(salonID, phone string) (domain.Client, error) {
 func (r Clients) FindByName(salonID, name string) (domain.Client, error) {
 	row := r.Pool.QueryRow(context.Background(),
 		`SELECT `+clientColumns+` FROM clients
-		 WHERE salon_id=$1 AND name=$2
+		 WHERE salon_id=$1 AND name=$2 AND deleted_at IS NULL
 		 ORDER BY created_at, id LIMIT 1`, salonID, name)
 	c, err := scanClient(row.Scan)
 	if err != nil {
@@ -65,7 +65,7 @@ func (r Clients) FindByName(salonID, name string) (domain.Client, error) {
 
 func (r Clients) FindByID(salonID, id string) (domain.Client, error) {
 	row := r.Pool.QueryRow(context.Background(),
-		`SELECT `+clientColumns+` FROM clients WHERE salon_id=$1 AND id=$2`, salonID, id)
+		`SELECT `+clientColumns+` FROM clients WHERE salon_id=$1 AND id=$2 AND deleted_at IS NULL`, salonID, id)
 	c, err := scanClient(row.Scan)
 	if err != nil {
 		return domain.Client{}, pgstore.NotFound(err)
@@ -73,9 +73,27 @@ func (r Clients) FindByID(salonID, id string) (domain.Client, error) {
 	return c, nil
 }
 
+// SetDeleted marca o levanta la baja de una ficha (sincronización offline, Cauce).
+//
+// NO borra la fila: los turnos y las ventas la referencian y borrarla los rompería.
+// Una ficha dada de baja deja de aparecer en las lecturas de clientas (los WHERE
+// llevan `deleted_at IS NULL`) y una resucitada vuelve con su historia intacta.
+func (r Clients) SetDeleted(salonID, id string, deleted bool) error {
+	tag, err := r.Pool.Exec(context.Background(),
+		`UPDATE clients SET deleted_at = CASE WHEN $3 THEN now() ELSE NULL END
+		 WHERE salon_id=$1 AND id=$2`, salonID, id, deleted)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 func (r Clients) List(salonID string) ([]domain.Client, error) {
 	rows, err := r.Pool.Query(context.Background(),
-		`SELECT `+clientColumns+` FROM clients WHERE salon_id=$1 ORDER BY name`, salonID)
+		`SELECT `+clientColumns+` FROM clients WHERE salon_id=$1 AND deleted_at IS NULL ORDER BY name`, salonID)
 	if err != nil {
 		return nil, err
 	}

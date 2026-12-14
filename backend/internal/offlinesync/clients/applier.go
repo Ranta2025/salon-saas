@@ -8,6 +8,7 @@ package clients
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 
@@ -28,32 +29,40 @@ var knownFields = map[string]bool{
 	"name": true, "phone": true, "email": true, "notes": true, "allergies": true,
 }
 
-// Saver es lo único que este applier necesita del almacenamiento: guardar una ficha.
-// Se declara acá y no se usa el repositorio entero porque el applier no lee, no
-// borra y no toca fotos.
+// Saver es lo que este applier necesita del almacenamiento: guardar una ficha. Se
+// declara acá y no se usa el repositorio entero porque el applier no lee ni toca
+// fotos.
 type Saver interface {
 	Save(c domain.Client) error
+}
+
+// SoftDeleter marca y levanta la baja de una ficha. Es baja lógica y no borrado: la
+// ficha desaparece de las lecturas y su historia (turnos, ventas) queda enlazada.
+type SoftDeleter interface {
+	SetDeleted(salonID, clientID string, deleted bool) error
 }
 
 // Applier traduce entidades de clienta a fichas y las guarda.
 type Applier struct {
 	Clients Saver
-	// Skipped acumula los ids de las fichas que NO se escribieron por estar
-	// borradas. No es un detalle interno: quién llama tiene que poder decir cuántas
-	// quedaron sin aplicar, porque una baja todavía no tiene forma decidida en esta
-	// tabla (ver Apply).
-	Skipped []string
+	Deleted SoftDeleter
+	// Bajas acumula los ids de las fichas que esta proyección dio de baja. No es un
+	// detalle interno: quién llama puede mostrarlo, y en los tests es la prueba de
+	// que la baja se aplicó en vez de descartarse.
+	Bajas []string
 }
 
 // Apply escribe una ficha. Cumple cauce.Applier.
 //
-// Las bajas NO se aplican todavía, y es a propósito: borrar la fila rompería los
-// turnos y las ventas que la referencian, y el borrado lógico de una clienta es una
-// decisión de producto que este paquete no puede tomar solo. La entidad borrada se
-// deja anotada en Skipped para que el llamador la vea; no se descarta en silencio.
-// Lo que la ficha sí resuelve desde ahora: dos teléfonos editando campos distintos
-// de la misma clienta terminan en una sola fila con los dos cambios.
+// Una ficha borrada se da de BAJA, no se borra: la fila queda, desaparece de las
+// lecturas y los turnos y ventas que la referencian siguen enlazados. Una ficha viva
+// que ya estaba dada de baja vuelve: el merge resolvió que está viva (un alta
+// explícita más nueva que la lápida), y aplicar eso es tan importante como aplicar la
+// baja.
 func (a *Applier) Apply(_ context.Context, tenant string, e cauce.Entity) error {
+	if a.Clients == nil || a.Deleted == nil {
+		return errors.New("offlinesync: al applier de clientas le falta almacenamiento")
+	}
 	if e.Type != entityType {
 		return fmt.Errorf("offlinesync: la entidad %q no es una clienta", e.Type)
 	}
@@ -71,7 +80,10 @@ func (a *Applier) Apply(_ context.Context, tenant string, e cauce.Entity) error 
 	}
 
 	if e.Deleted {
-		a.Skipped = append(a.Skipped, e.ID)
+		if err := a.Deleted.SetDeleted(tenant, e.ID, true); err != nil {
+			return fmt.Errorf("offlinesync: dar de baja la ficha %s: %w", e.ID, err)
+		}
+		a.Bajas = append(a.Bajas, e.ID)
 		return nil
 	}
 
@@ -87,6 +99,10 @@ func (a *Applier) Apply(_ context.Context, tenant string, e cauce.Entity) error 
 
 	if err := a.Clients.Save(client); err != nil {
 		return fmt.Errorf("offlinesync: guardar ficha %s: %w", e.ID, err)
+	}
+	// Si estaba dada de baja, esto la levanta. La fila ya existe: acaba de guardarse.
+	if err := a.Deleted.SetDeleted(tenant, e.ID, false); err != nil {
+		return fmt.Errorf("offlinesync: levantar la baja de la ficha %s: %w", e.ID, err)
 	}
 	return nil
 }
