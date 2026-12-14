@@ -214,6 +214,7 @@ func buildRouter(cfg config, pool *pgxpool.Pool) (*gin.Engine, httpapi.Deps, boo
 	wireTwoFactor(w)                   // 2FA opcional (secreto cifrado)
 	wireWaitlist(w)                    // lista de espera
 	wireReviews(w)                     // reseñas posvisita
+	wireSync(w)                        // sincronización offline (CAUCE_SYNC)
 	wireMailer(w)                      // SMTP + inyección posterior del sender
 	wireAccountRecovery(w)             // recuperar contraseña y verificar email
 	wireInvitations(w)                 // invitaciones de equipo (alta y canje público)

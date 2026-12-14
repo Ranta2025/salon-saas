@@ -30,6 +30,7 @@ import (
 // conoce adaptadores concretos (DIP hasta el borde).
 func buildDeps(w *wiring) httpapi.Deps {
 	return httpapi.Deps{
+		Sync:          w.syncHandler,
 		Auth:          authhttpapi.AuthHandler{Auth: w.authSvc, Verification: w.verifSvc},
 		TwoFactor:     authhttpapi.TwoFactorHandler{Service: w.twoFactorSvc},
 		Tenants:       teamhttpapi.TenantsHandler{Tenants: w.tenSvc, Memberships: w.mems},

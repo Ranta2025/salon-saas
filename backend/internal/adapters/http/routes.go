@@ -16,6 +16,7 @@ import (
 	financehttpapi "salon-saas/internal/finance/httpapi"
 	loyaltyhttpapi "salon-saas/internal/loyalty/httpapi"
 	notificationshttpapi "salon-saas/internal/notifications/httpapi"
+	offlinesynchttpapi "salon-saas/internal/offlinesync/httpapi"
 	packageshttpapi "salon-saas/internal/packages/httpapi"
 	payrollhttpapi "salon-saas/internal/payroll/httpapi"
 	"salon-saas/internal/ports"
@@ -33,7 +34,10 @@ import (
 
 // Deps agrupa lo que HTTP necesita (todo interfaces: DIP hasta el borde).
 type Deps struct {
-	Auth          authhttpapi.AuthHandler
+	Auth authhttpapi.AuthHandler
+	// Sync son los endpoints de sincronización offline (Cauce). Nil = apagada:
+	// registerSyncRoutes no registra nada y las rutas responden 404.
+	Sync          offlinesynchttpapi.SyncHandler
 	Tenants       teamhttpapi.TenantsHandler
 	Bookings      bookingshttpapi.BookingHandler
 	Services      staffinghttpapi.ServiceHandler
@@ -238,6 +242,8 @@ func RegisterRoutes(r *gin.Engine, d Deps) {
 	registerReviewRoutes(authed, d, audit)
 	registerNotificationRoutes(authed, d)
 	registerClientRoutes(r, authed, v1, d)
+	// Sincronización offline del teléfono: solo existe con CAUCE_SYNC puesta.
+	registerSyncRoutes(authed, d)
 	// Realtime: el navegador tampoco puede mandar Authorization en un WS, así
 	// que el token viaja por query param y el hub lo valida antes del upgrade.
 	registerRealtimeRoutes(v1, d)
