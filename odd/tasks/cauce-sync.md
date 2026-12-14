@@ -44,11 +44,14 @@ manda lo que editó sin red y recibe lo que le falta, sin perder el trabajo de n
 - [x] **T4** Aplicación incremental: `cauce.ApplyBatch` en la librería (`cb672ee`) aplica solo las
   operaciones entrantes a un `State` y devuelve las entidades que cambiaron, en orden. Falta el lado del
   servidor: quién mantiene el `State` por salón entre pushes (ver T5).
-- [ ] **T5** Enchufar `ApplyBatch` + el `Applier` de clientas al push, detrás de la misma bandera. Falta
-  decidir quién guarda el `State` por salón: en memoria con desalojo, o reconstruido desde el log al
-  primer push de cada salón. La segunda es más simple y más lenta; la primera es lo correcto para un
-  backend con varias instancias solo si dos instancias pueden escribir la misma fila sin pisarse (el
-  merge es conmutativo, así que convergen).
+- [x] **T5** Aplicado en el push: `internal/offlinesync/projector` guarda el `State` por salón (se
+  construye la primera vez, se desaloja por inactividad, `TryLock` para no soltar un salón en uso) y
+  escribe solo las entidades que el lote movió, con el `Applier` de clientas. `syncapi.WithApplier` lo
+  engancha y `CAUCE_SYNC` sigue siendo la única puerta. IT de punta a punta: un push HTTP deja la ficha
+  en Postgres y un borrado la da de baja.
+  Bug encontrado por ese IT y no por los tests de unidad: el estado se reconstruía DESDE el log que ya
+  tenía las operaciones del push, así que re-aplicarlas no cambiaba nada y no se escribía ninguna ficha.
+  `cauce.StateFromBefore` reproduce el estado sobre el que el lote aterriza (`d720f53`).
 
 ## Slices
 
