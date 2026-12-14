@@ -65,6 +65,11 @@ type config struct {
 	// AppURL es la base pública del frontend: con ella se arma el enlace de la
 	// invitación de equipo (F2g1), "<APP_URL>/invitacion#<token>".
 	AppURL string
+	// CauceSync es CAUCE_SYNC: la puerta de la sincronización offline. VACÍO =
+	// apagada: las rutas de sync no existen y responden 404, igual que el banco sin
+	// PaymentSimSecret. Cualquier valor la enciende; se enciende a propósito en el
+	// entorno que corresponde y se apaga borrando la variable.
+	CauceSync string
 	// PaymentSimSecret es PAYMENT_SIM_SECRET (F11, D12): el secreto que firma el
 	// callback del banco simulado. Vacío = NoopGateway: no se pueden activar
 	// señas, las rutas del banco y el callback no existen y el trabajo no corre.
@@ -155,6 +160,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 	// F11/D12: PAYMENT_SIM_SECRET. Ausente = NoopGateway (todo apagado). Presente
 	// pero muy corto es un secreto que se rompe por fuerza bruta: en release se
 	// exige el mismo mínimo que JWT_SECRET.
+	cfg.CauceSync = strings.TrimSpace(getenv("CAUCE_SYNC"))
 	cfg.PaymentSimSecret = strings.TrimSpace(getenv("PAYMENT_SIM_SECRET"))
 	if cfg.PaymentSimSecret != "" && !isDevMode(cfg.GinMode) && len(cfg.PaymentSimSecret) < minJWTSecretLen {
 		return config{}, fmt.Errorf("PAYMENT_SIM_SECRET debe tener al menos %d caracteres en release (tiene %d)", minJWTSecretLen, len(cfg.PaymentSimSecret))

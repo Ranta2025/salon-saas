@@ -5,6 +5,7 @@ package main
 
 import (
 	"github.com/jackc/pgx/v5/pgxpool"
+	offlinesynchttpapi "salon-saas/internal/offlinesync/httpapi"
 
 	"salon-saas/internal/adapters/mail"
 	pgstore "salon-saas/internal/adapters/postgres"
@@ -64,8 +65,10 @@ type wiring struct {
 	users  pgstore.Users
 	salons pgstore.Salons
 	mems   pgstore.Memberships
-	hasher security.BcryptHasher
-	tokens security.JWTIssuer
+	// syncHandler son los endpoints de sincronización offline; cero si está apagada.
+	syncHandler offlinesynchttpapi.SyncHandler
+	hasher      security.BcryptHasher
+	tokens      security.JWTIssuer
 
 	// Autenticación y sesión (F10b, F15).
 	recoveryRepo authpostgres.AccountRecovery
