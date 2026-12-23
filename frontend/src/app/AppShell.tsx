@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { fetchStaff } from '../lib/api'
 import { canOpenMyAgenda } from '@/features/bookings/lib/myAgenda'
@@ -19,6 +19,7 @@ import { purgeOfflineApiCache } from '../lib/pwa'
 import { clearSalonId, clearToken, clearUserId } from '../lib/session'
 import { EmailVerificationBanner } from './components/EmailVerificationBanner'
 import { NotificationCenter } from '@/features/notifications'
+import { MobileTabBar } from './components/MobileTabBar'
 import { OfflineBanner, SyncStatusChip } from './components/SyncStatus'
 import { ThemeToggle } from '@/features/theme'
 import { NotificationsProvider } from './NotificationsContext'
@@ -210,7 +211,8 @@ function SalonSwitcher() {
   const active = salons.find((salon) => salon.id === salonId) ?? salons[0]
   if (active) {
     return (
-      <span className="shell__salon shell__salon--static">
+      // On phones the brand of the header already shows this name, so CSS hides it.
+      <span className="shell__salon shell__salon--static shell__salon--named">
         <span className="shell__salon-label">Salón</span>
         <span className="shell__salon-value">{active.name}</span>
       </span>
@@ -239,9 +241,26 @@ function ShellChrome() {
   // F2a); the list is re-read on every salon switch, so the entry follows it.
   const [staff, setStaff] = useState<StaffMember[]>([])
   const [staffLoaded, setStaffLoaded] = useState(false)
-  // Below 900 px the nav lives behind this disclosure: the header stays a compact
-  // sticky bar so the page content starts on the first screen.
+  // Below 900 px the daily sections live in the bottom bar and the whole nav opens
+  // from its «Más» button: the header is only the brand.
   const [navOpen, setNavOpen] = useState(false)
+  const navPanelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!navOpen) {
+      return
+    }
+    // The button is at the end of the page and the panel at the start: without
+    // moving the focus a keyboard or screen reader user would not find it.
+    navPanelRef.current?.querySelector('a')?.focus()
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setNavOpen(false)
+      }
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [navOpen])
 
   useEffect(() => {
     if (!salonId) {
@@ -335,20 +354,7 @@ function ShellChrome() {
           <span className="shell__brand-kicker">Panel del salón</span>
         </div>
 
-        <button
-          type="button"
-          className="shell__nav-toggle"
-          aria-expanded={navOpen}
-          aria-controls="nav-panel"
-          onClick={() => setNavOpen((value) => !value)}
-        >
-          <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
-            <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="1.8" />
-          </svg>
-          <span>{navOpen ? 'Cerrar' : 'Menú'}</span>
-        </button>
-
-        <div className="shell__nav-panel" id="nav-panel">
+        <div className="shell__nav-panel" id="nav-panel" ref={navPanelRef}>
           <nav className="shell__nav" aria-label="Navegación del panel">
             {NAV_GROUPS.map((group) => {
               // El orden lo manda `group.paths`, no el de NAV: si no, dentro de
@@ -409,6 +415,12 @@ function ShellChrome() {
           <Outlet />
         </main>
       </div>
+
+      <MobileTabBar
+        moreOpen={navOpen}
+        onNavigate={() => setNavOpen(false)}
+        onToggleMore={() => setNavOpen((value) => !value)}
+      />
     </div>
   )
 }
