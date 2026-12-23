@@ -18,11 +18,6 @@
 
 /* ---------- sidebar / top nav ---------- */
 
-/* Disclosure of the nav: only the mobile header shows it. */
-.shell__nav-toggle {
-  display: none;
-}
-
 .shell__nav-panel {
   display: contents;
 }
@@ -280,25 +275,6 @@
     font-size: 0.75rem;
   }
 
-  .shell__nav-toggle {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 0.35rem;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0 0.7rem;
-    border: 1px solid var(--line-dark);
-    border-radius: var(--radius-pill);
-    color: var(--cream);
-    font-size: 0.8125rem;
-    font-weight: 700;
-  }
-
-  .shell__nav-toggle:hover {
-    background: var(--nav-hover);
-  }
-
   .shell__nav-panel {
     display: none;
   }
@@ -317,7 +293,8 @@
       'nav'
       'foot';
     gap: var(--space-3);
-    max-height: calc(100dvh - 4.5rem);
+    /* Between the header and the bottom bar. */
+    max-height: calc(100dvh - 3.5rem - var(--tabbar-space));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: var(--space-4) clamp(1rem, 3vw, 1.25rem) var(--space-5);
@@ -399,6 +376,61 @@
 
   .shell__public-link {
     padding: 0.2rem 0.75rem;
+  }
+}
+
+/* ---------- bottom bar (phones and tablets) ---------- */
+
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .shell {
+    --tabbar-space: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--tabbar-space);
+  }
+
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    /* Over the total of the POS (45), under the sheets (55 and up). */
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--tabbar-space);
+    padding: 0 0.25rem env(safe-area-inset-bottom, 0px);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+
+  .tabbar__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.1;
+    text-decoration: none;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+
+  .tabbar__item--active {
+    color: var(--wine);
+  }
+
+  .tabbar__item:focus-visible {
+    outline-offset: -3px;
   }
 }
 
@@ -1093,7 +1125,7 @@
 
 @media (max-width: 899px) {
   .pos-layout {
-    /* Room for the fixed bar so the last row is never under it. */
+    /* Room for the fixed total so the last row is never under it. */
     padding-bottom: 4.5rem;
   }
 
@@ -1101,14 +1133,14 @@
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    /* On top of the navigation bar, which already clears the safe area. */
+    bottom: var(--tabbar-space);
     z-index: 45;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
     padding: 0.6rem clamp(1rem, 3vw, 1.25rem);
-    padding-bottom: calc(0.6rem + env(safe-area-inset-bottom, 0px));
     background: var(--surface);
     border-top: 1px solid var(--line);
     box-shadow: 0 -8px 24px var(--shadow-up);
@@ -2307,7 +2339,7 @@
   }
 
   .shell__topbar-main {
-    flex: 1 1 100%;
+    flex: 0 1 auto;
     flex-wrap: wrap;
     overflow: visible;
   }
@@ -2319,6 +2351,16 @@
     min-width: 0;
     max-width: 100%;
     overflow: visible;
+  }
+
+  /* Con un solo salón el nombre ya está en el encabezado: no se repite. Con
+     varios, el selector conserva su propia fila. */
+  .shell__topbar .shell__salon--named {
+    display: none;
+  }
+
+  .shell__topbar-main:has(.shell__salon-select) {
+    flex: 1 1 100%;
   }
 
   .shell__salon-label {
@@ -5645,10 +5687,10 @@
     position: fixed;
     top: auto;
     right: var(--space-4);
-    bottom: var(--space-4);
+    bottom: calc(var(--tabbar-space) + var(--space-3));
     left: var(--space-4);
     width: auto;
-    max-height: calc(100dvh - 2 * var(--space-4));
+    max-height: calc(100dvh - var(--tabbar-space) - 2 * var(--space-4));
     z-index: 80;
   }
 }
